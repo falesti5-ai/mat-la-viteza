@@ -9,8 +9,8 @@
     {id: "KQR", label: "Rege + Damă + Turn",  ic: "♛♜", pieces: ["Q", "R"], minCage: 6,  grp: "grele",  stele: 1},
     {id: "QB",  label: "Damă + Nebun 🔒", ic: "♛♝", pieces: ["Q", "B"], minCage: 14, grp: "mixt", stele: 2, fix: true},
     {id: "QN",  label: "Damă + Cal 🔒",   ic: "♛♞", pieces: ["Q", "N"], minCage: 14, grp: "mixt", stele: 2, fix: true},
-    {id: "KBB", label: "Rege + 2 Nebuni",     ic: "♝♝", pieces: ["B", "B"], minCage: 14, grp: "usoare", stele: 2},
-    {id: "KBN", label: "Rege + Nebun + Cal",  ic: "♝♞", pieces: ["B", "N"], minCage: 16, grp: "usoare", stele: 5},
+    {id: "KBB", label: "Rege + 2 Nebuni",     ic: "♝♝", pieces: ["B", "B"], minCage: 14, grp: "usoare", stele: 3},
+    {id: "KBN", label: "Rege + Nebun + Cal",  ic: "♝♞", pieces: ["B", "N"], minCage: 16, grp: "usoare", stele: 10},
     {id: "KNN", label: "Rege + 2 Cai",        ic: "♞♞", pieces: ["N", "N"], minCage: 16, grp: "experiment", stele: 0},
   ];
   /* tipuri scoase (rămân doar pentru numele din istoric) */

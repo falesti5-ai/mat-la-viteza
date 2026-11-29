@@ -76,6 +76,7 @@
   function guideHTML() {
     const L = id => modeById(id).label, s = ms => ms / 1000 + " s";
     const cu = n => ACTIVE.filter(id => modeById(id).stele === n).map(L).join(", ");
+    const VAL = [...new Set(ACTIVE.map(id => modeById(id).stele))].filter(n => n).sort((a, b) => a - b);
     const game = `<h3>♟️ Cum se joacă</h3><ul>
       <li>Copilul dă mat regelui advers cu piesele alese prin bife: ${ACTIVE.map(L).join(", ")}.</li>
       <li>🔒 La <b>Damă + Nebun</b> și <b>Damă + Cal</b> regele tău stă într-un colț și nu se mișcă: matul se dă doar cu dama și piesa ușoară.</li>
@@ -94,7 +95,7 @@
       <h3>⭐ Stelele (doar pentru matul fără indicii și doar pentru copiii din Liga Stelelor)</h3>
       <table><tr><th>Pentru ce</th><th>Stele</th><th>Cât de des</th></tr>
         <tr><td>🏁 Întrecere: locul 1 / 2 / 3</td><td><b>3 / 2 / 1</b></td><td>la fiecare întrecere</td></tr>
-        <tr><td>🥇 Primul mat la un tip de mat<br><span class="note">${cu(1)}: <b>+1</b> · ★★ ${cu(2)}: <b>+2</b> · ★★★ ${cu(5)}: <b>+5</b></span></td><td><b>+1</b> / <b>+2</b> / <b>+5</b></td><td>o dată pe tip</td></tr>
+        <tr><td>🥇 Primul mat la un tip de mat<br><span class="note">${VAL.map(n => `${cu(n)}: <b>+${n}</b>`).join(" · ")}</span></td><td>${VAL.map(n => `<b>+${n}</b>`).join(" / ")}</td><td>o dată pe tip</td></tr>
         <tr><td>👑 Record nou al grupei la un tip</td><td><b>+1</b></td><td>de fiecare dată</td></tr>
         <tr><td>🎓 Primul mat fără indicii, după ce a exersat cu indicii</td><td><b>+1</b></td><td>o dată pe tip</td></tr>
         <tr><td>🔥 Serie de 5 maturi la rând (fără pat, remiză, piesă pierdută sau renunțare)</td><td><b>+1</b></td><td>la fiecare 5</td></tr>
@@ -161,7 +162,7 @@
   function modeButtons(isOn, attr, radio = false) {
     return `<div class="modes">${GRP.map(([g, t]) => `<div class="mgrp">${t}</div>` + MODES.filter(m => m.grp === g).map(m =>
       `<button class="mode ${radio ? "radio" : ""} ${isOn(m.id) ? "on" : ""}" data-${attr}="${m.id}"><span class="box">✓</span><span class="ic">${ico(m)}</span>
-        <span><b>${m.label}</b>${m.stele === 5 ? `<small class="lvl">★★★ cel mai greu</small>` : m.stele > 1 ? `<small class="lvl">★★ mai greu</small>` : ""}</span></button>`).join("")).join("")}</div>`;
+        <span><b>${m.label}</b>${m.stele >= 5 ? `<small class="lvl">★★★ cel mai greu</small>` : m.stele > 1 ? `<small class="lvl">★★ mai greu</small>` : ""}</span></button>`).join("")).join("")}</div>`;
   }
   function modesHTML() {
     return `${modeButtons(id => ui.modes.includes(id), "mode")}
