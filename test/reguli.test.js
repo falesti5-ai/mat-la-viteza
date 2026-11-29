@@ -67,13 +67,41 @@ test("Fulger o singură dată pe tip", () => {
   const h = [att({ms: 15000})];
   assert.ok(!notes(G.starsForAttempt(att({ms: 14000}), h)).includes("Fulger"));
 });
-test("serie de 5 maturi la rând, ruptă de o greșeală", () => {
-  const h = [att({}), att({ok: false, result: "pat"}), att({}), att({}), att({}), att({})];
-  assert.ok(notes(G.starsForAttempt(att({}), h)).includes("Serie de 5 maturi"));
-  const h2 = [att({}), att({}), att({}), att({hints: true}), att({})];
-  assert.ok(!notes(G.starsForAttempt(att({}), h2)).includes("Serie de 5 maturi"));
-  const h9 = Array.from({length: 9}, () => att({}));
-  assert.ok(notes(G.starsForAttempt(att({}), h9)).includes("Serie de 5 maturi"));
+/* seriile zilei (29.11.2026) */
+const seq = modes => modes.map((m, i) => typeof m === "string" ? att({mode: m, ts: NOW - 10000 + i}) : Object.assign(att({ts: NOW - 10000 + i}), m));
+const serieStars = (h, a) => G.starsForAttempt(Object.assign(att({ts: NOW}), a), h).filter(x => /^Seria/.test(x.note)).map(x => [x.note.split(" –")[0], x.value]);
+test("seria grea: 5 maturi cu cel puțin 3 tipuri grele → +2", () => {
+  assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KQ", "KQ"]), {mode: "KRR"}), [["Seria grea", 2]]);
+  assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KQ", "KQ"]), {mode: "KQ"}), []); // doar 2 tipuri
+  assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KR", "KR"]), {mode: "KR"}), []);  // vechea „serie de 5” nu mai dă stea
+  // fereastra glisantă: ultimele 5 trebuie să aibă 3 tipuri
+  assert.deepStrictEqual(serieStars(seq(["KQ", "KR", "KR", "KR", "KR", "KRR"]), {mode: "KR"}), []);
+  assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KR", "KR", "KQ"]), {mode: "KRR"}), [["Seria grea", 2]]); // 6 maturi, ultimele 5 au 3 tipuri
+});
+test("seria mixtă (+3) și seria ușoară (+10) cer amândouă tipurile", () => {
+  assert.deepStrictEqual(serieStars(seq(["QB", "QB", "QB", "QB"]), {mode: "QN"}), [["Seria mixtă", 3]]);
+  assert.deepStrictEqual(serieStars(seq(["QB", "QB", "QB", "QB"]), {mode: "QB"}), []);
+  assert.deepStrictEqual(serieStars(seq(["KBN", "KBB", "KBB", "KBB"]), {mode: "KBB"}), [["Seria ușoară", 10]]);
+});
+test("un mat din altă serie nu rupe seria; greșeala sau indiciile din seria ei o rup", () => {
+  assert.deepStrictEqual(serieStars(seq(["KR", "QB", "KQ", "KBB", "KQ", "KR"]), {mode: "KRR"}), [["Seria grea", 2]]);
+  assert.deepStrictEqual(serieStars(seq(["KR", "KQ", {mode: "KQ", ok: false, result: "pat"}, "KRR", "KQ"]), {mode: "KR"}), []);
+  assert.deepStrictEqual(serieStars(seq(["KR", "KQ", {mode: "KQ", hints: true}, "KRR", "KQ"]), {mode: "KR"}), []);
+  // greșeala la alt tip de serie nu o rupe
+  assert.deepStrictEqual(serieStars(seq(["KR", "KQ", {mode: "QB", ok: false, result: "pierdut"}, "KRR", "KQ"]), {mode: "KR"}), [["Seria grea", 2]]);
+});
+test("o serie de fiecare fel pe zi; maturile de ieri nu intră", () => {
+  const h = seq(["KR", "KQ", "KRR", "KR", "KQ", "KRR", "KQR", "KR", "KQ"]); // seria grea luată deja la al 5-lea
+  assert.deepStrictEqual(serieStars(h, {mode: "KRR"}), []);
+  const s = G.serie([...h, att({mode: "KRR", ts: NOW})], "ana", "grele", NOW);
+  assert.strictEqual(s.luata, true);
+  const ieri = seq(["KR", "KQ", "KRR", "KR"]).map(a => Object.assign(a, {ts: a.ts - DAY}));
+  assert.deepStrictEqual(serieStars(ieri, {mode: "KQ"}), []);
+  // starea pentru afișare
+  assert.deepStrictEqual(G.serie(seq(["KR", "KR", "QB"]), "ana", "grele", NOW), {maturi: 2, tipuri: 1, trebuie: 3, luata: false, luataAcum: false});
+  // întrecerile și copiii scriși de mână nu intră
+  assert.deepStrictEqual(serieStars(seq(["KR", "KQ", "KRR", "KR"]).map(a => Object.assign(a, {kind: "intrecere"})), {mode: "KQ"}), []);
+  assert.deepStrictEqual(serieStars(seq(["KR", "KQ", "KRR", "KR"]), {mode: "KQ", sid: null}), []);
 });
 
 const contest = entries => ({id: "c1", mode: "KR", group: "g1", positions: [], open: true, ts: NOW, entries});
@@ -84,16 +112,33 @@ test("întrecerea: cel mai bun total pe copil, 3-2-1 stele", () => {
   const aw = G.contestAwards(c);
   assert.deepStrictEqual(aw.map(a => [a.sid, a.value, a.rid]), [["a", 3, "mlvI"], ["b", 2, "mlvI"], ["c", 1, "mlvI"]]);
 });
-test("întrecerea cu mai puțin de 3 copii", () => {
-  assert.deepStrictEqual(G.contestAwards(contest([ent("a", 9000)])).map(a => a.value), [3]);
+test("ultimul participant nu ia stea: 1 copil – nimic, 2 – doar locul 1, 3 – locurile 1 și 2", () => {
+  assert.deepStrictEqual(G.contestAwards(contest([ent("a", 9000)])).map(a => a.value), []);
+  assert.deepStrictEqual(G.contestAwards(contest([ent("a", 9000), ent("b", 9500)])).map(a => [a.sid, a.value]), [["a", 3]]);
+  assert.deepStrictEqual(G.contestAwards(contest([ent("a", 9000), ent("b", 9500), ent("c", 9900)])).map(a => a.value), [3, 2]);
   assert.deepStrictEqual(G.contestAwards(contest([])), []);
+  // participă și cine a pornit, dar n-a terminat (joined), sau a greșit
+  const c = contest([ent("a", 9000), ent("b", 9500, false)]); c.joined = [{pid: "a"}, {pid: "b"}, {pid: "c"}];
+  assert.strictEqual(G.locuriPremiate(c), 2);
+  assert.deepStrictEqual(G.contestAwards(c).map(a => [a.sid, a.value]), [["a", 3]]); // doar „a” s-a clasat
+  c.faraStele = true;
+  assert.deepStrictEqual(G.contestAwards(c), []);
+});
+test("cel mult 5 întreceri pe zi pentru un copil; stele la cel mult 2 întreceri pe zi, pe grupă", () => {
+  const mk = (o, e) => Object.assign(contest(e || []), {id: Math.random()}, o);
+  const list = [mk({joined: [{pid: "a"}]}), mk({}, [ent("a", 9000)]), mk({ts: NOW - DAY, joined: [{pid: "a"}]}), mk({cancelled: true, joined: [{pid: "a"}]})];
+  assert.strictEqual(G.intreceriAzi(list, "a", NOW), 2); // ieri și cea anulată nu se numără
+  assert.strictEqual(G.MAX_INTRECERI, 5);
+  const pr = [mk({open: false, stele: 6}), mk({open: false, stele: 0}), mk({open: false}, [ent("a", 1)]), mk({open: false, group: "g2", stele: 6}), mk({stele: 6})];
+  assert.strictEqual(G.premiateAzi(pr, "g1", NOW), 2); // fără stele, altă grupă, încă deschisă – nu se numără
+  assert.strictEqual(G.MAX_PREMIATE, 2);
 });
 test("întrecerea închisă nu se mai premiază", () => {
   const c = contest([ent("a", 9000)]); c.open = false;
   assert.deepStrictEqual(G.contestAwards(c), []);
 });
 test("copilul fără Ligă ocupă locul, dar nu primește stele", () => {
-  const c = contest([ent("n:ion", 1000, true, null), ent("b", 2000)]);
+  const c = contest([ent("n:ion", 1000, true, null), ent("b", 2000), ent("c", 3000)]);
   assert.deepStrictEqual(G.contestAwards(c).map(a => [a.sid, a.value]), [["b", 2]]);
 });
 

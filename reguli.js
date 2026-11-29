@@ -35,6 +35,28 @@
   }
   function best(attempts, f) { return attempts.filter(f).sort(maiBun)[0] || null; }
 
+  /* 29.11.2026: seriile zilei (înlocuiesc „Serie de 5 maturi” la orice tip, fără limită).
+     5 maturi la rând din aceeași serie, cu cel puțin `tipuri` tipuri diferite printre ele; cel mult o serie de fiecare fel pe zi.
+     Un mat din altă serie nu rupe seria. Seria se rupe la pat, remiză, piesă pierdută, renunțare sau joc cu indicii, într-un mat din seria ei. */
+  const SERII = {
+    grele: {nume: "Seria grea", stele: 2, tipuri: 3},
+    mixt: {nume: "Seria mixtă", stele: 3, tipuri: 2},
+    usoare: {nume: "Seria ușoară", stele: 10, tipuri: 2}};
+  const grupa = id => (Sah.modeById(id) || {}).grp;
+  /* starea seriei g pentru copilul pid în ziua lui now: câte maturi la rând (max 5), câte tipuri, dacă e luată azi */
+  function serie(attempts, pid, g, now) {
+    const s = SERII[g], azi = attempts.filter(a => a.pid === pid && a.kind !== "intrecere" && grupa(a.mode) === g && sameDay(a.ts, now)).sort((x, y) => x.ts - y.ts);
+    let run = [], luata = false, luataAcum = false;
+    for (const a of azi) {
+      if (!clean(a)) { run = []; continue; }
+      run.push(a);
+      const last = run.slice(-5), tip = new Set(last.map(x => x.mode)).size;
+      if (!luata && last.length === 5 && tip >= s.tipuri) { luata = true; luataAcum = a === azi[azi.length - 1]; }
+    }
+    const last = run.slice(-5);
+    return {maturi: last.length, tipuri: new Set(last.map(x => x.mode)).size, trebuie: s.tipuri, luata, luataAcum};
+  }
+
   /* stelele pentru o încercare de antrenament; history = încercările anterioare */
   function starsForAttempt(att, history) {
     if (!clean(att) || !att.sid) return [];
@@ -48,9 +70,8 @@
     }
     const rec = best(history, a => clean(a) && a.mode === att.mode && a.group === att.group);
     if (rec && zec(att.ms) < zec(rec.ms)) give(`Record nou al grupei – ${L}, ${fmt(att.ms)}`);
-    let streak = 0;
-    for (const a of [...mine, att].sort((x, y) => x.ts - y.ts).reverse()) { if (!clean(a)) break; streak++; }
-    if (streak % 5 === 0) give(`Serie de 5 maturi – ${streak} la rând`);
+    const g = grupa(att.mode), s = SERII[g];
+    if (s) { const st = serie([...history, att], att.pid, g, att.ts); if (st.luataAcum) give(`${s.nume} – 5 maturi, ${st.tipuri} tipuri`, s.stele, "serie"); }
     if (zec(att.ms) < PRAG[att.mode] / 100 && !mineMode.some(hadFulger)) give(`Fulger – ${L}, ${fmt(att.ms)}`, 1, "fulger");
     return out;
   }
@@ -63,9 +84,19 @@
     for (const e of contest.entries) if (e.ok && (!by.has(e.pid) || cmp(e, by.get(e.pid)) < 0)) by.set(e.pid, e);
     return [...by.values()].sort(cmp);
   }
+  /* 29.11.2026: cine a participat = a pornit întrecerea (C.joined), chiar dacă n-a terminat */
+  const participanti = C => new Set([...(C.joined || []).map(j => j.pid), ...C.entries.map(e => e.pid)]);
+  /* câte locuri primesc stele: ultimul nu ia niciodată stea (1 copil – niciuna, 2 – doar locul 1, 3 – locurile 1 și 2, 4+ – 3-2-1) */
+  const locuriPremiate = C => C.faraStele ? 0 : Math.max(0, Math.min(3, participanti(C).size - 1));
+  /* la câte întreceri a participat copilul în ziua lui now */
+  const intreceriAzi = (contests, pid, now) => contests.filter(c => !c.cancelled && sameDay(c.ts, now) && participanti(c).has(pid)).length;
+  const MAX_INTRECERI = 5, MAX_PREMIATE = 2;
+  /* câte întreceri cu stele a avut grupa în ziua lui now (cele vechi, fără câmpul „stele”: încheiate, cu cineva clasat) */
+  const premiateAzi = (contests, group, now) => contests.filter(c => !c.open && !c.cancelled && c.group === group && sameDay(c.ts, now)
+    && ("stele" in c ? c.stele > 0 : c.entries.some(e => e.ok))).length;
   function contestAwards(contest) {
     if (!contest.open) return [];
-    return contestRanking(contest).slice(0, 3).map((e, i) => e.sid
+    return contestRanking(contest).slice(0, locuriPremiate(contest)).map((e, i) => e.sid
       ? {sid: e.sid, value: CONTEST_STARS[i], rid: "mlvI", note: `Locul ${i + 1} – ${label(contest.mode)}, ${fmt(e.total)} (3 poziții)`}
       : null).filter(Boolean);
   }
@@ -86,6 +117,7 @@
     return [...res.values()].sort((x, y) => y.pct - x.pct);
   }
 
-  const api = {PRAG, CONTEST_STARS, fmt, zec, maiBun, sameDay, weekStart, ranking, starsForAttempt, contestRanking, contestAwards, weeklyProgress};
+  const api = {PRAG, CONTEST_STARS, SERII, MAX_INTRECERI, MAX_PREMIATE, fmt, zec, maiBun, sameDay, weekStart, ranking, grupa, serie, starsForAttempt,
+    contestRanking, contestAwards, participanti, locuriPremiate, intreceriAzi, premiateAzi, weeklyProgress};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Reguli = api;
 })(this);

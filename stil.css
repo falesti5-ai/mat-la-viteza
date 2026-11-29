@@ -143,6 +143,10 @@ h2{margin:0 0 12px;font-size:24px}
 .hintbox .big{font-size:26px;font-weight:900;color:var(--bad)}
 .giveup{background:#f0f1f8;color:var(--muted);font-weight:800;padding:12px;border-radius:14px}
 .rec{font-size:14px;color:var(--muted);text-align:center;font-weight:700}
+.serie{font-size:14px;text-align:center;font-weight:700;color:#b4530a;background:#fff4e5;border-radius:12px;padding:6px 10px;margin-top:8px}
+.serie:empty{display:none}
+.kid.full{opacity:.45;filter:grayscale(1)}
+.kid .cnt{display:block;font-size:12px;color:var(--muted);font-weight:700}
 .steps{display:flex;gap:8px;justify-content:center}
 .steps span{flex:1;text-align:center;background:#f0f1f8;border-radius:12px;padding:8px 4px;font-weight:800;font-size:15px;color:var(--muted)}
 .steps span.on{background:var(--accent);color:#fff}
