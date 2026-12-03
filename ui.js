@@ -162,11 +162,13 @@
     return `<button class="kid ${on ? "on" : ""} ${cls}" data-kid="${s.id}">${extra}<div class="av" style="background:${s.color}33">${s.avatar}</div>
       <div class="nm">${esc(s.name)}</div><div class="st">⭐ ${starsOf(s.id)}</div>${below}</button>`;
   }
+  /* câte stele dă primul mat (03.12.2026): până la 3 – stele desenate, mai multe – cifra și o stea (10 ⭐) */
+  const steleMat = m => m.stele > 1 ? `<small class="lvl">${m.stele <= 3 ? "⭐".repeat(m.stele) + ` ${m.stele} stele` : `<span class="big">${m.stele}</span> ⭐`}</small>` : "";
   /* butoanele cu tipurile de mat, pe grupe; isOn(id), attr = data-mode / data-cm */
   function modeButtons(isOn, attr, radio = false) {
     return `<div class="modes">${GRP.map(([g, t]) => `<div class="mgrp">${t}</div>` + MODES.filter(m => m.grp === g).map(m =>
       `<button class="mode ${radio ? "radio" : ""} ${isOn(m.id) ? "on" : ""}" data-${attr}="${m.id}"><span class="box">✓</span><span class="ic">${ico(m)}</span>
-        <span><b>${m.label}</b>${m.stele >= 5 ? `<small class="lvl">★★★ cel mai greu</small>` : m.stele > 1 ? `<small class="lvl">★★ mai greu</small>` : ""}</span></button>`).join("")).join("")}</div>`;
+        <span><b>${m.label}</b>${steleMat(m)}</span></button>`).join("")).join("")}</div>`;
   }
   function modesHTML() {
     return `${modeButtons(id => ui.modes.includes(id), "mode")}
