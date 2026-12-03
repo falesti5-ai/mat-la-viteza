@@ -23,7 +23,7 @@ test("totalul crește exact cu stelele acordate, cu motivul și notița", () => 
   assert.deepStrictEqual(r.rezultate, [{sid, inainte: before, dupa: before + 4}]);
   const s1 = JSON.parse(st.m["ligaStelelor.v1"]);
   assert.strictEqual(Liga.stele(s1, sid), before + 4);
-  const ev = s1.events.filter(e => e.rid === "mlvI");
+  const ev = s1.events.slice(s0.events.length).filter(e => e.rid === "mlvI"); // doar cele adăugate acum (copia reală are și stele vechi)
   assert.strictEqual(ev.length, 1);
   assert.deepStrictEqual([ev[0].sid, ev[0].value, ev[0].note, ev[0].ts], [sid, 3, "Locul 1", NOW]);
 });

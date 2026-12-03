@@ -431,7 +431,7 @@
   const numsHTML = (ms, moves, lblT = "timp") => `<div class="nums"><div><b>${fmt(ms)}</b>${lblT}</div><div><b>${moves}</b>mutări</div></div>`;
 
   function finish(result, cap) {
-    G.over = true; cancelAnimationFrame(timerRaf);
+    G.over = true; cancelAnimationFrame(timerRaf); G.result = result; G.cap = cap;
     const ms = Math.round(performance.now() - G.t0);
     $("#timer").textContent = fmt(ms);
     render();
@@ -452,6 +452,7 @@
     const g0 = grupa(G.mode.id), ser0 = MOD === "cerc" && p.sid && SERII[g0] ? serie(prior, p.pid, g0, att.ts) : null;
     const rupta = !!ser0 && ser0.maturi > 0 && !ser0.luata && (!att.ok || att.hints);
     const serBox = () => { const h = serieHTML(p, G.mode.id, rupta); return h ? `<p class="serie">${h}</p>` : ""; };
+    if ($("#ser")) $("#ser").innerHTML = serieHTML(p, G.mode.id); // linia de sub ceas, pentru „Vezi poziția”
     if (result !== "mat") return failModal(result, cap, numsHTML(ms, G.moves), btns, 900, serBox());
 
     let ribbon = "", crown = "";
@@ -481,7 +482,7 @@
       } else if (att.hints) starsHTML = `<p class="note">💡 Cu indicii – fără stele. Încearcă și fără indicii!</p>`;
     }
     setTimeout(() => {
-      const m = modal(`<div class="res mat">${crown}<div class="em">🎉</div><h1>MAT!</h1>${ribbon}
+      const m = modalV(`<div class="res mat">${crown}<div class="em">🎉</div><h1>MAT!</h1>${ribbon}
         <p>${esc(p.name)} a dat mat cu ${G.A === "w" ? "albele" : "negrele"}${att.hints ? " (cu indicii 💡)" : ""}</p>${numsHTML(ms, G.moves)}${starsHTML}${serBox()}${btns}</div>`);
       if (star) animateStars(m, star.res.inainte, star.awards.reduce((a, x) => a + x.value, 0), 1400);
     }, 900);
@@ -533,7 +534,7 @@
       ? `<div class="res lost"><div class="em">💥</div><h1>Ai pierdut ${NAME[cap.t]}!</h1>
          <p>Regele a luat piesa neapărată.<br><b>Ține piesele departe de rege sau apără-le cu regele tău.</b></p>${extra}${nums}${btns}</div>`
       : `<div class="res lost"><div class="em">🏳️</div><h1>Încearcă din nou</h1><p>${result === "limita" ? "Ai făcut 50 de mutări fără mat." : "Ai renunțat la poziție."}</p>${extra}${nums}${btns}</div>`;
-    setTimeout(() => modal(html), delay);
+    setTimeout(() => modalV(html), delay);
   }
   function modal(html) {
     const m = document.createElement("div"); m.className = "modal"; m.innerHTML = html; $("#fx").appendChild(m);
@@ -544,12 +545,76 @@
       if (act === "exp2") return startExperiment(2);
       if (act === "next") return beginContestPosition(G.run, G.run.idx + 1);
       if (act === "backup") return;
+      if (act === "view") return viewPosition(m);
       m.remove();
       if (act === "other") show("start");
       if (act === "lb") show("lb");
       if (act === "contest") show("contest");
     });
     return m;
+  }
+
+  /* ---------- „👀 Vezi poziția”: fereastra se ascunde, iar pe tablă se explică de ce s-a terminat (03.12.2026) ---------- */
+  function modalV(html) {
+    const m = modal(html), b = m.querySelector(".res .btns");
+    if (b && G && G.over) b.insertAdjacentHTML("beforebegin", `<button class="viewpos" data-act="view">👀 Vezi poziția</button>`);
+    return m;
+  }
+  const sqName = s => "abcdefgh"[F(s)] + (R(s) + 1);
+  const Mare = s => s[0].toUpperCase() + s.slice(1);
+  /* piesele (culoarea c) care bat câmpul s, cu regele advers scos de pe tablă (ca să se vadă și câmpurile „din spatele” lui) */
+  function batute(b, s, c, fara) {
+    const b2 = b.slice(); if (fara != null) b2[fara] = null;
+    return b2.map((p, i) => p && p.c === c && i !== s && Sah.attacksFrom(b2, i).includes(s) ? i : -1).filter(i => i >= 0);
+  }
+  function whyData() {
+    const b = G.b, D = G.D, k = Sah.kingSq(b, D), r = G.result, out = {king: null, chk: [], xs: [], text: ""};
+    const cul = D === "b" ? "negru" : "alb";
+    const lm = G.last && b[G.last.to] ? `Ultima mutare: ${NAME[b[G.last.to].t]} ${sqName(G.last.from)} → ${sqName(G.last.to)} (marcată pe tablă).` : "";
+    if (r === "pat" || r === "mat") {
+      out.king = k; out.chk = r === "mat" ? batute(b, k, G.A) : [];
+      for (let df = -1; df <= 1; df++) for (let dr = -1; dr <= 1; dr++) {
+        const f = F(k) + df, rr = R(k) + dr; if ((!df && !dr) || f < 0 || f > 7 || rr < 0 || rr > 7) continue;
+        const s = rr * 8 + f, from = batute(b, s, G.A, k);
+        if (from.length) out.xs.push({s, from});
+      }
+      out.text = r === "pat"
+        ? `<b>💤 PAT.</b> Regele ${cul} (cercul albastru) <b>nu e în șah</b>, dar toate câmpurile din jurul lui (❌) sunt bătute – nu are nicio mutare. Atinge un ❌ ca să vezi ce piesă îl bate.`
+        : `<b>🎉 MAT.</b> Regele ${cul} e <b>în șah</b> (cercul roșu) și toate câmpurile din jurul lui (❌) sunt bătute. Atinge un ❌ ca să vezi ce piesă îl bate.`;
+    } else if (r === "pierdut") {
+      out.king = G.last ? G.last.to : k; out.lost = true;
+      out.text = `<b>💥 Piesă pierdută.</b> Regele ${cul} a luat ${G.cap ? NAME[G.cap.t] : "piesa"} pe ${sqName(out.king)} (cercul roșu): piesa nu era apărată de regele tău sau de altă piesă.`;
+    } else if (r === "repetare") out.text = `<b>🔁 Remiză.</b> Aceeași poziție a apărut de 3 ori.`;
+    else out.text = r === "limita" ? "<b>Poziția după 50 de mutări.</b>" : "<b>Poziția de la sfârșit.</b>";
+    if (r !== "pierdut" && lm) out.text += `<br><small>${lm}</small>`;
+    return out;
+  }
+  function viewPosition(m) {
+    const bd = $("#board"); if (!bd || !G) return;
+    stopConfetti(); m.style.display = "none";
+    const wasPat = bd.classList.contains("pat"); bd.classList.remove("pat", "shake");
+    const w = whyData(), pos = s => { const [c, r] = disp(s); return [c * 12.5 + 6.25, r * 12.5 + 6.25]; };
+    const box = s => { const [c, r] = disp(s); return `left:${c * 12.5}%;top:${r * 12.5}%`; };
+    const arrow = (a, s, cls) => { const [x1, y1] = pos(a), [x2, y2] = pos(s), d = Math.hypot(x2 - x1, y2 - y1), k = (d - 4) / d;
+      return `<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x1 + (x2 - x1) * k}" y2="${y1 + (y2 - y1) * k}" marker-end="url(#ah-${cls})"/>`; };
+    const ov = document.createElement("div"); ov.className = "why";
+    const draw = sel => {
+      const xs = w.xs.find(x => x.s === sel);
+      ov.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <defs>${["a", "c"].map(c => `<marker id="ah-${c}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="${c}"/></marker>`).join("")}</defs>
+          ${w.chk.map(a => arrow(a, w.king, "c")).join("")}${xs ? xs.from.map(a => arrow(a, sel, "a")).join("") : ""}</svg>
+        ${w.king != null ? `<div class="mk k ${w.chk.length || w.lost ? "chk" : ""}" style="${box(w.king)}"></div>` : ""}
+        ${w.xs.map(x => `<div class="mk x ${x.s === sel ? "on" : ""}" data-s="${x.s}" style="${box(x.s)}"></div>`).join("")}`;
+    };
+    draw(w.xs.length ? w.xs[0].s : null);
+    ov.addEventListener("click", e => { const x = e.target.closest(".mk.x"); if (x) draw(+x.dataset.s); });
+    bd.appendChild(ov);
+    const bar = document.createElement("div"); bar.className = "viewbar";
+    bar.innerHTML = `<div>${w.text}</div><button class="pri" data-act="back">↩ Înapoi</button>`;
+    $("#game .side").prepend(bar); bar.scrollIntoView({block: "nearest"});
+    bar.querySelector("button").addEventListener("click", () => {
+      ov.remove(); bar.remove(); if (wasPat) bd.classList.add("pat"); m.style.display = "";
+    });
   }
 
   /* ---------- întrecerea ---------- */
@@ -570,7 +635,7 @@
       return failModal(result, cap, numsHTML(ms, G.moves), back, 900, `<p class="warn">Întrecerea s-a încheiat la poziția ${run.idx + 1} din 3. Încercarea nu se clasează.</p>`);
     }
     if (run.idx < 2) {
-      return setTimeout(() => modal(`<div class="res mat"><div class="em">✅</div><h1>Poziția ${run.idx + 1} din 3</h1>
+      return setTimeout(() => modalV(`<div class="res mat"><div class="em">✅</div><h1>Poziția ${run.idx + 1} din 3</h1>
         ${numsHTML(ms, G.moves)}<p>Timp total până acum: <b>${fmt(run.times.reduce((a, x) => a + x, 0))}</b></p>
         <div class="btns"><button class="pri" data-act="next">▶ Poziția ${run.idx + 2}</button></div></div>`), 700);
     }
@@ -579,7 +644,7 @@
     const rk = C ? contestRanking(C) : [], place = rk.findIndex(x => x === e) + 1;
     const prevBest = C ? C.entries.filter(x => x.pid === e.pid && x.ok && x !== e).sort((a, b) => a.total - b.total)[0] : null;
     if (place === 1) setTimeout(() => { sfx.record(); flash("gold"); confetti(220, GOLD); }, 700);
-    setTimeout(() => modal(`<div class="res mat">${place === 1 ? `<div class="crown">👑</div>` : ""}<div class="em">🏁</div><h1>Gata!</h1>
+    setTimeout(() => modalV(`<div class="res mat">${place === 1 ? `<div class="crown">👑</div>` : ""}<div class="em">🏁</div><h1>Gata!</h1>
       ${place ? `<div class="ribbon ${place > 3 ? "pb" : ""}">${MEDAL[place - 1] || ""} Locul ${place} în întrecere<small>${place === 1 ? "Ești primul!" : "Mai poți încerca o dată, dacă permite profesorul"}</small></div>`
         : `<p>Rezultatul tău mai bun rămâne ${prevBest ? fmt(prevBest.total) : ""}.</p>`}
       <div class="nums"><div><b>${fmt(e.total)}</b>timp total</div><div><b>${e.moves.reduce((a, x) => a + x, 0)}</b>mutări</div></div>
