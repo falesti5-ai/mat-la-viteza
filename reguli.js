@@ -47,9 +47,9 @@
      5 maturi la rând din aceeași serie, cu cel puțin `tipuri` tipuri diferite printre ele; cel mult o serie de fiecare fel pe zi.
      Un mat din altă serie nu rupe seria. Seria se rupe la pat, remiză, piesă pierdută, renunțare sau joc cu indicii, într-un mat din seria ei. */
   const SERII = {
-    grele: {nume: "Seria grea", stele: 2, tipuri: 3},
+    grele: {nume: "Seria pieselor grele", stele: 2, tipuri: 3},
     mixt: {nume: "Seria mixtă", stele: 3, tipuri: 2},
-    usoare: {nume: "Seria ușoară", stele: 10, tipuri: 2}};
+    usoare: {nume: "Seria pieselor ușoare", stele: 10, tipuri: 2}};
   const grupa = id => (Sah.modeById(id) || {}).grp;
   /* starea seriei g pentru copilul pid în ziua lui now: câte maturi la rând (max 5), câte tipuri, dacă e luată azi */
   function serie(attempts, pid, g, now) {
@@ -114,7 +114,7 @@
   /* la câte întreceri a participat copilul în ziua lui now */
   const intreceriAzi = (contests, pid, now) => contests.filter(c => !c.cancelled && sameDay(c.ts, now) && participanti(c).has(pid)).length;
   /* 15.12.2026: un elev – cel mult 10 întreceri pe zi; întreceri cu stele pe zi, pe grupă, socotite separat pentru fiecare tip de mat:
-     2 la maturile simple, 3 la cele semi-grele și grele (câmpul lim) */
+     2 la „Două piese grele”, 3 la celelalte categorii (câmpul lim) */
   const MAX_INTRECERI = 10;
   const limPremiate = mode => (Sah.modeById(mode) || {}).lim || 2;
   /* câte întreceri cu stele a avut grupa la tipul mode în ziua lui now (cele vechi, fără câmpul „stele”: încheiate, cu cineva clasat) */

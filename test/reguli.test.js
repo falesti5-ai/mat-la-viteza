@@ -51,7 +51,7 @@ test("Fulger după mărirea pragului: cine a avut 22 s (sub pragul vechi de 20 s
   assert.ok(!notes(G.starsForAttempt(att({ms: 17000}), [att({ms: 24000, fulger: true})])).includes("Fulger"));
   assert.ok(notes(G.starsForAttempt(att({ms: 17000}), [att({ms: 24000, fulger: false})])).includes("Fulger"));
 });
-test("primul mat (15.12.2026): simple +1, semi-grele +2, damă cu piesă +3, 2 nebuni +5, Nebun + Cal +10", () => {
+test("primul mat (15.12.2026): două piese grele +1, o piesă grea +2, damă cu piesă +3, 2 nebuni +5, Nebun + Cal +10", () => {
   const T = new Date(2026, 11, 14, 12).getTime(); // 14.12: matul zilei nu e KBB
   const aw = G.starsForAttempt(att({mode: "KBB", ms: 90000, ts: T}), []);
   assert.deepStrictEqual(aw.map(a => [a.note.split(" –")[0], a.value]), [["Primul mat", 5]]); // 90 s nu e sub pragul Fulger de 90 s
@@ -70,24 +70,24 @@ test("Fulger o singură dată pe tip", () => {
 const seq = modes => modes.map((m, i) => typeof m === "string" ? att({mode: m, ts: NOW - 10000 + i}) : Object.assign(att({ts: NOW - 10000 + i}), m));
 const serieStars = (h, a) => G.starsForAttempt(Object.assign(att({ts: NOW}), a), h).filter(x => /^Seria/.test(x.note)).map(x => [x.note.split(" –")[0], x.value]);
 test("seria grea: 5 maturi cu cel puțin 3 tipuri grele → +2", () => {
-  assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KQ", "KQ"]), {mode: "KRR"}), [["Seria grea", 2]]);
+  assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KQ", "KQ"]), {mode: "KRR"}), [["Seria pieselor grele", 2]]);
   assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KQ", "KQ"]), {mode: "KQ"}), []); // doar 2 tipuri
   assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KR", "KR"]), {mode: "KR"}), []);  // vechea „serie de 5” nu mai dă stea
   // fereastra glisantă: ultimele 5 trebuie să aibă 3 tipuri
   assert.deepStrictEqual(serieStars(seq(["KQ", "KR", "KR", "KR", "KR", "KRR"]), {mode: "KR"}), []);
-  assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KR", "KR", "KQ"]), {mode: "KRR"}), [["Seria grea", 2]]); // 6 maturi, ultimele 5 au 3 tipuri
+  assert.deepStrictEqual(serieStars(seq(["KR", "KR", "KR", "KR", "KQ"]), {mode: "KRR"}), [["Seria pieselor grele", 2]]); // 6 maturi, ultimele 5 au 3 tipuri
 });
 test("seria mixtă (+3) și seria ușoară (+10) cer amândouă tipurile", () => {
   assert.deepStrictEqual(serieStars(seq(["QB", "QB", "QB", "QB"]), {mode: "QN"}), [["Seria mixtă", 3]]);
   assert.deepStrictEqual(serieStars(seq(["QB", "QB", "QB", "QB"]), {mode: "QB"}), []);
-  assert.deepStrictEqual(serieStars(seq(["KBN", "KBB", "KBB", "KBB"]), {mode: "KBB"}), [["Seria ușoară", 10]]);
+  assert.deepStrictEqual(serieStars(seq(["KBN", "KBB", "KBB", "KBB"]), {mode: "KBB"}), [["Seria pieselor ușoare", 10]]);
 });
 test("un mat din altă serie nu rupe seria; greșeala sau indiciile din seria ei o rup", () => {
-  assert.deepStrictEqual(serieStars(seq(["KR", "QB", "KQ", "KBB", "KQ", "KR"]), {mode: "KRR"}), [["Seria grea", 2]]);
+  assert.deepStrictEqual(serieStars(seq(["KR", "QB", "KQ", "KBB", "KQ", "KR"]), {mode: "KRR"}), [["Seria pieselor grele", 2]]);
   assert.deepStrictEqual(serieStars(seq(["KR", "KQ", {mode: "KQ", ok: false, result: "pat"}, "KRR", "KQ"]), {mode: "KR"}), []);
   assert.deepStrictEqual(serieStars(seq(["KR", "KQ", {mode: "KQ", hints: true}, "KRR", "KQ"]), {mode: "KR"}), []);
   // greșeala la alt tip de serie nu o rupe
-  assert.deepStrictEqual(serieStars(seq(["KR", "KQ", {mode: "QB", ok: false, result: "pierdut"}, "KRR", "KQ"]), {mode: "KR"}), [["Seria grea", 2]]);
+  assert.deepStrictEqual(serieStars(seq(["KR", "KQ", {mode: "QB", ok: false, result: "pierdut"}, "KRR", "KQ"]), {mode: "KR"}), [["Seria pieselor grele", 2]]);
 });
 test("o serie de fiecare fel pe zi; maturile de ieri nu intră", () => {
   const h = seq(["KR", "KQ", "KRR", "KR", "KQ", "KRR", "KQR", "KR", "KQ"]); // seria grea luată deja la al 5-lea
@@ -123,7 +123,7 @@ test("ultimul participant nu ia stea: 1 copil – nimic, 2 – doar locul 1, 3 �
   c.faraStele = true;
   assert.deepStrictEqual(G.contestAwards(c), []);
 });
-test("cel mult 10 întreceri pe zi pentru un elev; întrecerile cu stele se socotesc pe fiecare tip (2 simple, 3 celelalte)", () => {
+test("cel mult 10 întreceri pe zi pentru un elev; întrecerile cu stele se socotesc pe fiecare tip (2 la două piese grele, 3 celelalte)", () => {
   const mk = (o, e) => Object.assign(contest(e || []), {id: Math.random()}, o);
   const list = [mk({joined: [{pid: "a"}]}), mk({}, [ent("a", 9000)]), mk({ts: NOW - DAY, joined: [{pid: "a"}]}), mk({cancelled: true, joined: [{pid: "a"}]})];
   assert.strictEqual(G.intreceriAzi(list, "a", NOW), 2); // ieri și cea anulată nu se numără

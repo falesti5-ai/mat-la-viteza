@@ -1,19 +1,19 @@
 /* Mat la viteză – logica de șah (regi, dame, turnuri, nebuni și cai; fără pioni). Tabla: 64 de câmpuri, a1 = 0, h8 = 63. */
 (function (root) {
   /* grp: grele / mixt (damă + piesă ușoară) / usoare / experiment – seriile zilei;
-     sub (15.12.2026): subgrupa pentru elevi și întreceri – simple / semi (semi-grele) / dificile;
+     sub (16.12.2026): categoria – doua (două piese grele) / una (o piesă grea) / dama (dama și o piesă ușoară) / usoare (doar piese ușoare);
      stele = câte stele dă primul mat; bonus = stelele pentru record și Fulger; cs = stelele locurilor 1-2-3 la întrecere;
      lim = câte întreceri cu stele pe zi la acest tip (pe grupă); poz = câte poziții are întrecerea;
      fix: regele atacantului stă înghețat într-un colț (matul se dă fără ajutorul lui) */
   const MODES = [
-    {id: "KR",  label: "Rege + Turn",         ic: "♜",  pieces: ["R"],      minCage: 14, grp: "grele",  stele: 2, sub: "semi", bonus: 1, cs: [3, 2, 1], lim: 3, poz: 3},
-    {id: "KRR", label: "Rege + 2 Turnuri",    ic: "♜♜", pieces: ["R", "R"], minCage: 8,  grp: "grele",  stele: 1, sub: "simple", bonus: 1, cs: [3, 2, 1], lim: 2, poz: 3},
-    {id: "KQ",  label: "Rege + Damă",         ic: "♛",  pieces: ["Q"],      minCage: 10, grp: "grele",  stele: 2, sub: "semi", bonus: 1, cs: [3, 2, 1], lim: 3, poz: 3},
-    {id: "KQR", label: "Rege + Damă + Turn",  ic: "♛♜", pieces: ["Q", "R"], minCage: 6,  grp: "grele",  stele: 1, sub: "simple", bonus: 1, cs: [3, 2, 1], lim: 2, poz: 3},
-    {id: "QB",  label: "Damă + Nebun 🔒", ic: "♛♝", pieces: ["Q", "B"], minCage: 14, grp: "mixt", stele: 3, sub: "grele", bonus: 2, cs: [4, 3, 2], lim: 3, poz: 3, fix: true},
-    {id: "QN",  label: "Damă + Cal 🔒",   ic: "♛♞", pieces: ["Q", "N"], minCage: 14, grp: "mixt", stele: 3, sub: "grele", bonus: 2, cs: [4, 3, 2], lim: 3, poz: 3, fix: true},
-    {id: "KBB", label: "Rege + 2 Nebuni",     ic: "♝♝", pieces: ["B", "B"], minCage: 14, grp: "usoare", stele: 5, sub: "grele", bonus: 3, cs: [5, 4, 3], lim: 3, poz: 1},
-    {id: "KBN", label: "Rege + Nebun + Cal",  ic: "♝♞", pieces: ["B", "N"], minCage: 16, grp: "usoare", stele: 10, sub: "grele", bonus: 5, cs: [5, 4, 3], lim: 3, poz: 1},
+    {id: "KR",  label: "Rege + Turn",         ic: "♜",  pieces: ["R"],      minCage: 14, grp: "grele",  stele: 2, sub: "una", bonus: 1, cs: [3, 2, 1], lim: 3, poz: 3},
+    {id: "KRR", label: "Rege + 2 Turnuri",    ic: "♜♜", pieces: ["R", "R"], minCage: 8,  grp: "grele",  stele: 1, sub: "doua", bonus: 1, cs: [3, 2, 1], lim: 2, poz: 3},
+    {id: "KQ",  label: "Rege + Damă",         ic: "♛",  pieces: ["Q"],      minCage: 10, grp: "grele",  stele: 2, sub: "una", bonus: 1, cs: [3, 2, 1], lim: 3, poz: 3},
+    {id: "KQR", label: "Rege + Damă + Turn",  ic: "♛♜", pieces: ["Q", "R"], minCage: 6,  grp: "grele",  stele: 1, sub: "doua", bonus: 1, cs: [3, 2, 1], lim: 2, poz: 3},
+    {id: "QB",  label: "Damă + Nebun 🔒", ic: "♛♝", pieces: ["Q", "B"], minCage: 14, grp: "mixt", stele: 3, sub: "dama", bonus: 2, cs: [4, 3, 2], lim: 3, poz: 3, fix: true},
+    {id: "QN",  label: "Damă + Cal 🔒",   ic: "♛♞", pieces: ["Q", "N"], minCage: 14, grp: "mixt", stele: 3, sub: "dama", bonus: 2, cs: [4, 3, 2], lim: 3, poz: 3, fix: true},
+    {id: "KBB", label: "Rege + 2 Nebuni",     ic: "♝♝", pieces: ["B", "B"], minCage: 14, grp: "usoare", stele: 5, sub: "usoare", bonus: 3, cs: [5, 4, 3], lim: 3, poz: 1},
+    {id: "KBN", label: "Rege + Nebun + Cal",  ic: "♝♞", pieces: ["B", "N"], minCage: 16, grp: "usoare", stele: 10, sub: "usoare", bonus: 5, cs: [5, 4, 3], lim: 3, poz: 1},
     {id: "KNN", label: "Rege + 2 Cai",        ic: "♞♞", pieces: ["N", "N"], minCage: 16, grp: "experiment", stele: 0},
   ];
   /* tipuri scoase (rămân doar pentru numele din istoric) */

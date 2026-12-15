@@ -11,11 +11,11 @@ const att = o => Object.assign({id: "y" + n++, pid: "ana", sid: "ana", name: "An
 const val = (aw, start) => (aw.find(a => a.note.startsWith(start)) || {}).value;
 const zi = id => { for (let d = 0; d < 8; d++) { const t = T + d * 864e5; if (G.matulZilei(t) === id) return t; } };
 
-test("subgrupele și valorile tipurilor de mat", () => {
+test("categoriile (16.12.2026) și valorile tipurilor de mat", () => {
   const m = id => S.MODES.find(x => x.id === id);
-  assert.deepStrictEqual(["KRR", "KQR"].map(id => m(id).sub), ["simple", "simple"]);
-  assert.deepStrictEqual(["KR", "KQ"].map(id => m(id).sub), ["semi", "semi"]);
-  assert.deepStrictEqual(["QB", "QN", "KBB", "KBN"].map(id => m(id).sub), ["grele", "grele", "grele", "grele"]);
+  assert.deepStrictEqual(["KRR", "KQR"].map(id => m(id).sub), ["doua", "doua"]);
+  assert.deepStrictEqual(["KR", "KQ"].map(id => m(id).sub), ["una", "una"]);
+  assert.deepStrictEqual(["QB", "QN", "KBB", "KBN"].map(id => m(id).sub), ["dama", "dama", "usoare", "usoare"]);
   assert.deepStrictEqual(["KBB", "KBN", "KR", "QB"].map(id => m(id).poz), [1, 1, 3, 3]);
   assert.strictEqual(m("KNN").sub, undefined);
   assert.deepStrictEqual(G.COLECTIE.sort(), ["KBB", "KBN", "KQ", "KQR", "KR", "KRR", "QB", "QN"]);

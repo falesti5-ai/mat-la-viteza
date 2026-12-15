@@ -7,8 +7,8 @@
   const {sfx, confetti, stopConfetti, flash, flyStars, GOLD} = Efecte;
   const KEY = "matLaViteza.v1";
   const NAME = {K: "regele", Q: "dama", R: "turnul", B: "nebunul", N: "calul"};
-  /* 15.12.2026: subgrupele de maturi (câmpul sub) */
-  const GRP = [["simple", "Maturi simple"], ["semi", "Maturi semi-grele"], ["grele", "Maturi grele · la Damă + piesă ușoară regele tău stă în colț 🔒"]];
+  /* 16.12.2026: categoriile de maturi (câmpul sub) – varianta A, după piese */
+  const GRP = [["doua", "Două piese grele"], ["una", "O piesă grea"], ["dama", "Dama și o piesă ușoară · regele tău stă în colț 🔒"], ["usoare", "Doar piese ușoare"]];
   const ACTIVE = MODES.filter(m => m.grp !== "experiment").map(m => m.id); // tipurile de mat cu timp și stele
   const AVATARS = ["🦊", "🐼", "🦁", "🐯", "🐸", "🦄", "🐲", "🦉", "🐬", "🐧", "🚀", "⚡"];
   const $ = s => document.querySelector(s);
@@ -99,10 +99,10 @@
     if (MOD !== "cerc") return `<div class="guide">${game}${how}</div>`;
     return `<div class="guide">${game}${how}
       <h3>⭐ Stelele (doar pentru matul fără indicii și doar pentru elevii din Liga Stelelor)</h3>
-      <p class="note">Subgrupele: ${GRP.map(([g, t]) => `<b>${t.split(" ·")[0]}</b> – ${ACTIVE.filter(id => modeById(id).sub === g).map(L).join(", ")}`).join("; ")}.</p>
+      <p class="note">Categoriile: ${GRP.map(([g, t]) => `<b>${t.split(" ·")[0]}</b> – ${ACTIVE.filter(id => modeById(id).sub === g).map(L).join(", ")}`).join("; ")}.</p>
       <table><tr><th>Pentru ce</th><th>Stele</th><th>Cât de des</th></tr>
         <tr><td>🏁 Întrecere: locul 1 / 2 / 3<br><span class="note">${dupa(id => csOf(id).join(" / "))}<br>ultimul participant nu ia stea: 2 elevi – doar locul 1, 3 elevi – locurile 1 și 2</span></td><td>${[...new Set(ACTIVE.map(id => csOf(id).join(" / ")))].map(x => `<b>${x}</b>`).join("<br>")}</td>
-          <td>pe grupă, pentru fiecare tip de mat: cel mult ${limPremiate("KRR")} întreceri pe zi la maturile simple și ${limPremiate("KR")} la celelalte</td></tr>
+          <td>pe grupă, pentru fiecare tip de mat: cel mult ${limPremiate("KRR")} întreceri pe zi la „Două piese grele” și ${limPremiate("KR")} la celelalte categorii</td></tr>
         <tr><td>🥇 Primul mat la un tip de mat<br><span class="note">${VAL.map(n => `${cu(n)}: <b>+${n}</b>`).join(" · ")}</span></td><td>${VAL.map(n => `<b>+${n}</b>`).join(" / ")}</td><td>o dată pe tip</td></tr>
         <tr><td>👑 Record nou al grupei la un tip<br><span class="note">${dupa(id => "+" + Reguli.bonusOf(id))}</span></td><td>${BON}</td><td>de fiecare dată</td></tr>
         <tr><td>🎓 Primul mat fără indicii, după ce a exersat cu indicii</td><td><b>+1</b></td><td>o dată pe tip</td></tr>
@@ -706,7 +706,7 @@
         <p class="note">Toți elevii primesc aceleași poziții (3; la ${ACTIVE.filter(id => modeById(id).poz === 1).map(id => modeById(id).label).join(" și ")} – una singură), întoarse sau oglindite diferit pentru fiecare elev.
           Se adună timpul pozițiilor. Indiciile sunt oprite. <b>Fiecare elev are o singură încercare</b> (la o problemă tehnică – încă o șansă cu PIN-ul profesorului).
           Primii trei primesc stele în Liga Stelelor (ultimul participant nu ia stea: la 2 elevi – doar locul 1, la 3 elevi – locurile 1 și 2). Un elev participă la cel mult ${MAX_INTRECERI} întreceri pe zi.
-          Întreceri cu stele pe zi, pe grupă, pentru fiecare tip de mat: ${limPremiate("KRR")} la maturile simple, ${limPremiate("KR")} la cele semi-grele și grele.</p>
+          Întreceri cu stele pe zi, pe grupă, pentru fiecare tip de mat: ${limPremiate("KRR")} la „Două piese grele”, ${limPremiate("KR")} la celelalte categorii.</p>
         <div class="lbl note"><b>Grupa:</b></div><div class="tabs">${groups().map(g => `<button data-cg="${g.id}" class="${ui.cGroup === g.id ? "on" : ""}">${esc(g.name)}</button>`).join("")}</div>
         <div class="lbl note"><b>Tipul de mat:</b></div>
         ${modeButtons(id => ui.cMode === id, "cm", true)}
