@@ -3,7 +3,7 @@
 const VER = "mlv-2026121501";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png",
   "fonts/nunito-latin.woff2", "fonts/nunito-latin-ext.woff2",
-  "stil.css?v=2026120305", "sah.js?v=2026120305", "reguli.js?v=2026120305", "liga.js?v=2026120305", "efecte.js?v=2026120305", "qr.js?v=2026120305", "copie.js?v=2026120305", "ui.js?v=2026120305"];
+  "stil.css?v=2026121501", "sah.js?v=2026121501", "reguli.js?v=2026121501", "liga.js?v=2026121501", "efecte.js?v=2026121501", "qr.js?v=2026121501", "copie.js?v=2026121501", "ui.js?v=2026121501"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(VER).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
