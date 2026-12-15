@@ -16,7 +16,7 @@ test("copilul scris de mână (fără sid) nu primește stele", () => {
   assert.deepStrictEqual(G.starsForAttempt(att({sid: null, pid: "n:ion"}), []), []);
 });
 test("primul mat la un tip", () => {
-  const aw = G.starsForAttempt(att({}), []);
+  const aw = G.starsForAttempt(att({mode: "KQR", ms: 40000}), []);
   assert.deepStrictEqual(notes(aw), ["Primul mat"]);
   assert.ok(aw.every(a => a.rid === "mlvR" && a.value === 1 && a.sid === "ana"));
 });
@@ -51,13 +51,12 @@ test("Fulger după mărirea pragului: cine a avut 22 s (sub pragul vechi de 20 s
   assert.ok(!notes(G.starsForAttempt(att({ms: 17000}), [att({ms: 24000, fulger: true})])).includes("Fulger"));
   assert.ok(notes(G.starsForAttempt(att({ms: 17000}), [att({ms: 24000, fulger: false})])).includes("Fulger"));
 });
-test("primul mat: +2 la damă cu piesă, +3 la 2 nebuni, +10 la Nebun + Cal", () => {
-  const aw = G.starsForAttempt(att({mode: "KBB", ms: 90000}), []);
-  assert.deepStrictEqual(aw.map(a => [a.note.split(" –")[0], a.value]), [["Primul mat", 3]]); // 90 s nu e sub pragul Fulger de 90 s
-  assert.strictEqual(G.starsForAttempt(att({mode: "QB", ms: 90000}), [])[0].value, 2);
-  assert.strictEqual(G.starsForAttempt(att({mode: "QN", ms: 90000}), [])[0].value, 2);
-  assert.strictEqual(G.starsForAttempt(att({mode: "KBN", ms: 900000}), [])[0].value, 10);
-  assert.strictEqual(G.starsForAttempt(att({mode: "KR", ms: 90000}), [])[0].value, 1);
+test("primul mat (15.12.2026): simple +1, semi-grele +2, damă cu piesă +3, 2 nebuni +5, Nebun + Cal +10", () => {
+  const T = new Date(2026, 11, 14, 12).getTime(); // 14.12: matul zilei nu e KBB
+  const aw = G.starsForAttempt(att({mode: "KBB", ms: 90000, ts: T}), []);
+  assert.deepStrictEqual(aw.map(a => [a.note.split(" –")[0], a.value]), [["Primul mat", 5]]); // 90 s nu e sub pragul Fulger de 90 s
+  for (const [mode, v] of [["QB", 3], ["QN", 3], ["KBN", 10], ["KR", 2], ["KQ", 2], ["KRR", 1], ["KQR", 1]])
+    assert.strictEqual(G.starsForAttempt(att({mode, ms: 900000}), [])[0].value, v, mode);
   assert.ok(notes(G.starsForAttempt(att({mode: "KBB", ms: 89900}), [])).includes("Fulger"));
   assert.ok(notes(G.starsForAttempt(att({mode: "KBN", ms: 149900}), [])).includes("Fulger"));
   assert.ok(!notes(G.starsForAttempt(att({mode: "KBN", ms: 150000}), [])).includes("Fulger"));
@@ -124,14 +123,17 @@ test("ultimul participant nu ia stea: 1 copil – nimic, 2 – doar locul 1, 3 �
   c.faraStele = true;
   assert.deepStrictEqual(G.contestAwards(c), []);
 });
-test("cel mult 5 întreceri pe zi pentru un copil; stele la cel mult 2 întreceri pe zi, pe grupă", () => {
+test("cel mult 10 întreceri pe zi pentru un elev; întrecerile cu stele se socotesc pe fiecare tip (2 simple, 3 celelalte)", () => {
   const mk = (o, e) => Object.assign(contest(e || []), {id: Math.random()}, o);
   const list = [mk({joined: [{pid: "a"}]}), mk({}, [ent("a", 9000)]), mk({ts: NOW - DAY, joined: [{pid: "a"}]}), mk({cancelled: true, joined: [{pid: "a"}]})];
   assert.strictEqual(G.intreceriAzi(list, "a", NOW), 2); // ieri și cea anulată nu se numără
-  assert.strictEqual(G.MAX_INTRECERI, 5);
-  const pr = [mk({open: false, stele: 6}), mk({open: false, stele: 0}), mk({open: false}, [ent("a", 1)]), mk({open: false, group: "g2", stele: 6}), mk({stele: 6})];
-  assert.strictEqual(G.premiateAzi(pr, "g1", NOW), 2); // fără stele, altă grupă, încă deschisă – nu se numără
-  assert.strictEqual(G.MAX_PREMIATE, 2);
+  assert.strictEqual(G.MAX_INTRECERI, 10);
+  const pr = [mk({open: false, stele: 6}), mk({open: false, stele: 0}), mk({open: false}, [ent("a", 1)]), mk({open: false, group: "g2", stele: 6}), mk({stele: 6}),
+    mk({open: false, stele: 6, mode: "QB"})];
+  const M = pr[0].mode;
+  assert.strictEqual(G.premiateAzi(pr, "g1", M, NOW), 2); // fără stele, altă grupă, încă deschisă, alt tip – nu se numără
+  assert.strictEqual(G.premiateAzi(pr, "g1", "QB", NOW), 1);
+  assert.deepStrictEqual(["KRR", "KQR", "KR", "KQ", "QB", "QN", "KBB", "KBN"].map(G.limPremiate), [2, 2, 3, 3, 3, 3, 3, 3]);
 });
 test("întrecerea închisă nu se mai premiază", () => {
   const c = contest([ent("a", 9000)]); c.open = false;

@@ -311,3 +311,17 @@ td.sm{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
 .why .mk.k{border-radius:50%;border:5px solid #2563eb;box-shadow:0 0 0 3px #fff}
 .why .mk.k.chk{border-color:#e11d48}
 @media (max-width:700px){.viewbar{order:3;font-size:14px;padding:8px 10px}.viewbar button{padding:10px 12px;font-size:16px}}
+/* 15.12.2026: matul zilei, ce-i lipsește elevului, o singură încercare la întrecere, descalificații */
+.mode .zilei{display:block;font-size:12px;font-weight:900;color:#b5179e;margin-top:2px}
+.lipsa{margin-top:10px;background:#fff4d6;border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.35}
+.lipsa .note{font-size:13px}
+.kid.jucat{opacity:.6}
+.kid .done.dq{color:var(--bad,#e5383b)}
+tr.sep td{font-size:14px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:12px;border-bottom:2px solid #e3e3ef}
+tr.dq td{color:#8a8a99;background:#f6f6f9}
+tr.dq td.t{font-size:16px;color:var(--bad,#e5383b)}
+tr.anul td{color:#a0a0ad;font-size:14px;font-style:italic}
+td.re{width:44px;text-align:center}
+td.re button{padding:2px 10px;font-size:18px}
+.pinres input{font-size:24px;text-align:center;letter-spacing:.3em;width:10em;margin:6px auto;display:block}
+.pinres .row{justify-content:center}

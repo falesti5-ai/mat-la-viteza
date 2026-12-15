@@ -46,8 +46,8 @@
     const gName = g => (grupe.find(x => x.id === g) || {name: ""}).name;
     const gIdx = g => { const i = grupe.findIndex(x => x.id === g); return i < 0 ? 99 : i; };
     const nume = (sid, n) => (elevi.find(s => s.id === sid) || {name: n}).name;
-    const out = [linie([`Mat la viteză – recordurile copiilor, ${zi(now)} ${ora(now)}`]), "",
-      linie(["Grupa", "Copilul", "Tipul de mat", "Cel mai bun timp", "Secunde", "Mutări", "Data recordului",
+    const out = [linie([`Mat la viteză – recordurile elevilor, ${zi(now)} ${ora(now)}`]), "",
+      linie(["Grupa", "Elevul", "Tipul de mat", "Cel mai bun timp", "Secunde", "Mutări", "Data recordului",
         "Maturi date", "Încercări", "Cel mai bun cu indicii", "Ultima încercare"])];
     const by = new Map();
     for (const a of db.attempts || []) {
@@ -69,7 +69,7 @@
     if (!rows.length) out.push(linie(["(încă nu sunt rezultate)"]));
 
     const intreceri = (db.contests || []).filter(c => !c.open && !c.cancelled).sort((a, b) => a.ts - b.ts);
-    out.push("", linie(["Întrecerile"]), linie(["Data", "Grupa", "Tipul de mat", "Locul", "Copilul", "Timpul total", "Secunde",
+    out.push("", linie(["Întrecerile"]), linie(["Data", "Grupa", "Tipul de mat", "Locul", "Elevul", "Timpul total", "Secunde",
       "Poziția 1", "Poziția 2", "Poziția 3", "Mutări"]));
     for (const c of intreceri) {
       Reguli.contestRanking(c).forEach((e, i) => out.push(linie([zi(c.ts), gName(c.group), eticheta(c.mode), i + 1, nume(e.sid, e.name),

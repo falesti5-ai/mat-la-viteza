@@ -1,12 +1,14 @@
 /* Mat la viteză – ecranele. Modul „cerc” (cu Liga Stelelor) sau „acasă” (telefon, fără Ligă). */
 (function () {
-  const {MODES, modeById, opp, legal, applyM, inCheck, cage, hanging, genPosition, defenderMove, F, R, kingSq, cheb, onEdge, goodCorners, mateIn1} = Sah;
-  const {fmt, zec, maiBun, sameDay, ranking, starsForAttempt, contestRanking, contestAwards, weeklyProgress, weekStart,
-    SERII, grupa, serie, participanti, locuriPremiate, intreceriAzi, premiateAzi, MAX_INTRECERI, MAX_PREMIATE} = Reguli;
+  const {MODES, modeById, opp, legal, applyM, inCheck, cage, hanging, genPosition, defenderMove, F, R, kingSq, cheb, onEdge, goodCorners, mateIn1,
+    symSq, symInv, symBoard} = Sah;
+  const {fmt, zec, maiBun, sameDay, ranking, starsForAttempt, contestRanking, contestDisq, contestAwards, weeklyProgress, weekStart,
+    SERII, grupa, serie, participanti, locuriPremiate, intreceriAzi, premiateAzi, limPremiate, csOf, matulZilei, COLECTIE, MAX_INTRECERI} = Reguli;
   const {sfx, confetti, stopConfetti, flash, flyStars, GOLD} = Efecte;
   const KEY = "matLaViteza.v1";
   const NAME = {K: "regele", Q: "dama", R: "turnul", B: "nebunul", N: "calul"};
-  const GRP = [["grele", "Piese grele"], ["mixt", "Damă + piesă ușoară · regele tău stă în colț 🔒"], ["usoare", "Doar piese ușoare"]];
+  /* 15.12.2026: subgrupele de maturi (câmpul sub) */
+  const GRP = [["simple", "Maturi simple"], ["semi", "Maturi semi-grele"], ["grele", "Maturi grele · la Damă + piesă ușoară regele tău stă în colț 🔒"]];
   const ACTIVE = MODES.filter(m => m.grp !== "experiment").map(m => m.id); // tipurile de mat cu timp și stele
   const AVATARS = ["🦊", "🐼", "🦁", "🐯", "🐸", "🦄", "🐲", "🦉", "🐬", "🐧", "🚀", "⚡"];
   const $ = s => document.querySelector(s);
@@ -78,8 +80,11 @@
     const L = id => modeById(id).label, s = ms => ms / 1000 + " s";
     const cu = n => ACTIVE.filter(id => modeById(id).stele === n).map(L).join(", ");
     const VAL = [...new Set(ACTIVE.map(id => modeById(id).stele))].filter(n => n).sort((a, b) => a - b);
+    /* „Rege + Turn, …: 3 / 2 / 1 · Damă + Nebun, …: 4 / 3 / 2” – tipurile grupate după valoare */
+    const dupa = f => [...new Set(ACTIVE.map(f))].map(v => `${ACTIVE.filter(id => f(id) === v).map(L).join(", ")}: <b>${v}</b>`).join(" · ");
+    const BON = [...new Set(ACTIVE.map(Reguli.bonusOf))].map(n => `<b>+${n}</b>`).join(" / ");
     const game = `<h3>♟️ Cum se joacă</h3><ul>
-      <li>Copilul dă mat regelui advers cu piesele alese prin bife: ${ACTIVE.map(L).join(", ")}.</li>
+      <li>Elevul dă mat regelui advers cu piesele alese prin bife: ${ACTIVE.map(L).join(", ")}.</li>
       <li>🔒 La <b>Damă + Nebun</b> și <b>Damă + Cal</b> regele tău stă într-un colț și nu se mișcă: matul se dă doar cu dama și piesa ușoară.</li>
       <li>La <b>Rege + Nebun + Cal</b> matul se poate da doar în colțul de culoarea nebunului.</li>
       <li>🔬 <b>Experimentul cu 2 cai</b> arată de ce cu doi cai matul nu se poate forța (fără timp și fără stele).</li>
@@ -93,31 +98,36 @@
       <p class="note"><b>Rege + Nebun + Cal</b></p><ol>${STEPS.BN.map(x => `<li>${x}</li>`).join("")}</ol>`;
     if (MOD !== "cerc") return `<div class="guide">${game}${how}</div>`;
     return `<div class="guide">${game}${how}
-      <h3>⭐ Stelele (doar pentru matul fără indicii și doar pentru copiii din Liga Stelelor)</h3>
+      <h3>⭐ Stelele (doar pentru matul fără indicii și doar pentru elevii din Liga Stelelor)</h3>
+      <p class="note">Subgrupele: ${GRP.map(([g, t]) => `<b>${t.split(" ·")[0]}</b> – ${ACTIVE.filter(id => modeById(id).sub === g).map(L).join(", ")}`).join("; ")}.</p>
       <table><tr><th>Pentru ce</th><th>Stele</th><th>Cât de des</th></tr>
-        <tr><td>🏁 Întrecere: locul 1 / 2 / 3<br><span class="note">ultimul participant nu ia stea: 2 copii – doar locul 1, 3 copii – locurile 1 și 2</span></td><td><b>3 / 2 / 1</b></td><td>la cel mult ${Reguli.MAX_PREMIATE} întreceri pe zi, pe grupă</td></tr>
+        <tr><td>🏁 Întrecere: locul 1 / 2 / 3<br><span class="note">${dupa(id => csOf(id).join(" / "))}<br>ultimul participant nu ia stea: 2 elevi – doar locul 1, 3 elevi – locurile 1 și 2</span></td><td>${[...new Set(ACTIVE.map(id => csOf(id).join(" / ")))].map(x => `<b>${x}</b>`).join("<br>")}</td>
+          <td>pe grupă, pentru fiecare tip de mat: cel mult ${limPremiate("KRR")} întreceri pe zi la maturile simple și ${limPremiate("KR")} la celelalte</td></tr>
         <tr><td>🥇 Primul mat la un tip de mat<br><span class="note">${VAL.map(n => `${cu(n)}: <b>+${n}</b>`).join(" · ")}</span></td><td>${VAL.map(n => `<b>+${n}</b>`).join(" / ")}</td><td>o dată pe tip</td></tr>
-        <tr><td>👑 Record nou al grupei la un tip</td><td><b>+1</b></td><td>de fiecare dată</td></tr>
+        <tr><td>👑 Record nou al grupei la un tip<br><span class="note">${dupa(id => "+" + Reguli.bonusOf(id))}</span></td><td>${BON}</td><td>de fiecare dată</td></tr>
         <tr><td>🎓 Primul mat fără indicii, după ce a exersat cu indicii</td><td><b>+1</b></td><td>o dată pe tip</td></tr>
         ${Object.entries(Reguli.SERII).map(([g, s]) => `<tr><td>🔥 ${s.nume}: 5 maturi la rând cu ${ACTIVE.filter(id => modeById(id).grp === g).map(L).join(", ")},
           ${s.tipuri === 2 ? "cu amândouă tipurile" : `cu cel puțin ${s.tipuri} tipuri diferite`}</td><td><b>+${s.stele}</b></td><td>o dată pe zi</td></tr>`).join("")}
-        <tr><td>⚡ Fulger – matul mai repede decât:<br><span class="note">${ACTIVE.map(id => `${L(id)} &lt; ${s(Reguli.PRAG[id])}`).join(" · ")}</span></td><td><b>+1</b></td><td>o dată pe tip</td></tr>
+        <tr><td>⚡ Fulger – matul mai repede decât:<br><span class="note">${ACTIVE.map(id => `${L(id)} &lt; ${s(Reguli.PRAG[id])}`).join(" · ")}<br>stele: ${dupa(id => "+" + Reguli.bonusOf(id))}</span></td><td>${BON}</td><td>o dată pe tip</td></tr>
+        <tr><td>🌟 Matul zilei – primul mat de azi la tipul zilei (prin rotație: ${Reguli.ZILEI.map(L).join(", ")}; azi: <b>${L(matulZilei(Date.now()))}</b>)</td><td><b>+${Reguli.ZILEI_STELE}</b></td><td>o dată pe zi</td></tr>
+        <tr><td>👑 Colecția completă – mat fără indicii la toate cele ${COLECTIE.length} tipuri (insigna 👑 pe cartonaș)</td><td><b>+${Reguli.COLECTIE_STELE}</b></td><td>o singură dată</td></tr>
         <tr><td>📈 Cel mai mare progres al săptămânii (Clasament → butonul „+1”)</td><td><b>+1</b></td><td>o dată pe săptămână, pe grupă</td></tr></table>
       <p class="note">🔥 Seriile: un mat din altă serie nu rupe seria. Seria se rupe la pat, remiză, piesă pierdută, renunțare sau joc cu indicii, într-un mat din seria ei. Progresul se vede sub ceas.</p>
       <p class="note">Stelele intră singure în Liga Stelelor, cu motivul „⏱️ Mat la viteză – întrecere” sau „♜ Mat la viteză – realizare” și o notiță (de exemplu „Fulger – Rege + Damă, 0:17.4”).
-        Încercările cu indicii apar în clasament cu 💡, dar nu primesc stele. Copiii scriși de mână nu primesc stele.</p>
+        Încercările cu indicii apar în clasament cu 💡, dar nu primesc stele. Elevii scriși de mână nu primesc stele.</p>
       <h3>🏁 Întrecerea de duminică</h3><ol>
         <li>„🏁 Întrecere” → alegeți grupa și tipul de mat → „Începe întrecerea”.</li>
-        <li>Toți copiii primesc <b>aceleași 3 poziții</b>; calculatorul se apără la fel pentru toți; indiciile sunt oprite.</li>
-        <li>Timpul copilului = suma celor 3 poziții. Pat, remiză, piesă pierdută sau renunțare = încercarea nu se clasează.</li>
-        <li>Un copil poate încerca din nou dacă permiteți; contează cel mai bun total.</li>
-        <li>Un copil participă la cel mult ${Reguli.MAX_INTRECERI} întreceri pe zi (copiii care au ajuns la limită apar gri; atingându-i, îi puteți lăsa încă o dată).</li>
-        <li>„⭐ Încheie întrecerea” → podium și 3 – 2 – 1 stele în Ligă.</li></ol>
+        <li>Toți elevii primesc <b>aceleași poziții</b> (3; la ${ACTIVE.filter(id => modeById(id).poz === 1).map(L).join(" și ")} – una singură), dar <b>întoarse sau oglindite</b> diferit pentru fiecare elev,
+          ca să nu le recunoască de pe ecran. Calculatorul se apără exact la fel pentru toți; indiciile sunt oprite.</li>
+        <li>Timpul elevului = suma pozițiilor. Pat, repetare de 3 ori, 50 de mutări, piesă pierdută sau renunțare = <b>descalificat</b>: elevul apare în clasament fără loc, cu poziția și motivul.</li>
+        <li><b>O singură încercare.</b> Doar la o problemă tehnică profesorul dă încă o șansă: butonul ↺ din clasamentul întrecerii, cu PIN-ul profesorului (același ca la testul „Expediția Regelui”).</li>
+        <li>Un elev participă la cel mult ${Reguli.MAX_INTRECERI} întreceri pe zi (elevii care au ajuns la limită apar gri; atingându-i, îi puteți lăsa încă o dată).</li>
+        <li>„⭐ Încheie întrecerea” → podium și stelele în Ligă.</li></ol>
       <div class="f5box">⚠️ <b>Atenție la F5 înainte să dați stele de mână!</b><br>
         Dacă Liga Stelelor era deschisă în alt tab în timp ce Mat la viteză a dat stele, apăsați întâi <b>F5</b> în tabul Ligii (o reîncărcați).
         Altfel Liga își salvează datele vechi peste cele noi și <b>stelele date de Mat la viteză se pierd</b>.
-        Cel mai sigur: închideți Liga cât timp copiii joacă și deschideți-o după aceea.</div>
-      <h3>📱 Pentru acasă</h3><p class="note">Copiii se antrenează pe telefon la <b>${esc(window.QR_URL || "")}</b> (fără stele). Butonul „📱 Acasă” arată codul QR mare, de proiectat.</p></div>`;
+        Cel mai sigur: închideți Liga cât timp elevii joacă și deschideți-o după aceea.</div>
+      <h3>📱 Pentru acasă</h3><p class="note">Elevii se antrenează pe telefon la <b>${esc(window.QR_URL || "")}</b> (fără stele). Butonul „📱 Acasă” arată codul QR mare, de proiectat.</p></div>`;
   }
   /* pașii matului (în ghid și în indicii) */
   const STEPS = {
@@ -158,17 +168,20 @@
   document.querySelector(".logo").addEventListener("click", openGuide);
 
   /* ---------- start ---------- */
+  /* V4 (15.12.2026): tipurile la care elevul a dat mat fără indicii; cine le are pe toate primește insigna 👑 */
+  const facute = pid => new Set(practice().filter(a => a.pid === pid && a.ok && !a.hints).map(a => a.mode));
+  const colectie = pid => { const f = facute(pid); return COLECTIE.every(id => f.has(id)); };
   function kidCard(s, on, extra = "", cls = "", below = "") {
     return `<button class="kid ${on ? "on" : ""} ${cls}" data-kid="${s.id}">${extra}<div class="av" style="background:${s.color}33">${s.avatar}</div>
-      <div class="nm">${esc(s.name)}</div><div class="st">⭐ ${starsOf(s.id)}</div>${below}</button>`;
+      <div class="nm">${esc(s.name)}${colectie(s.id) ? ` <span title="Colecția completă">👑</span>` : ""}</div><div class="st">⭐ ${starsOf(s.id)}</div>${below}</button>`;
   }
   /* câte stele dă primul mat (03.12.2026): până la 3 – stele desenate, mai multe – cifra și o stea (10 ⭐) */
   const steleMat = m => m.stele > 1 ? `<small class="lvl">${m.stele <= 3 ? "⭐".repeat(m.stele) + ` ${m.stele} stele` : `<span class="big">${m.stele}</span> ⭐`}</small>` : "";
   /* butoanele cu tipurile de mat, pe grupe; isOn(id), attr = data-mode / data-cm */
   function modeButtons(isOn, attr, radio = false) {
-    return `<div class="modes">${GRP.map(([g, t]) => `<div class="mgrp">${t}</div>` + MODES.filter(m => m.grp === g).map(m =>
+    return `<div class="modes">${GRP.map(([g, t]) => `<div class="mgrp">${t}</div>` + MODES.filter(m => m.sub === g).map(m =>
       `<button class="mode ${radio ? "radio" : ""} ${isOn(m.id) ? "on" : ""}" data-${attr}="${m.id}"><span class="box">✓</span><span class="ic">${ico(m)}</span>
-        <span><b>${m.label}</b>${steleMat(m)}</span></button>`).join("")).join("")}</div>`;
+        <span><b>${m.label}</b>${steleMat(m)}${MOD === "cerc" && m.id === matulZilei(Date.now()) ? `<small class="zilei">🌟 Matul zilei · +${Reguli.ZILEI_STELE} ⭐</small>` : ""}</span></button>`).join("")).join("")}</div>`;
   }
   function modesHTML() {
     return `${modeButtons(id => ui.modes.includes(id), "mode")}
@@ -183,10 +196,10 @@
       const tabs = groups().map(g => `<button data-grp="${g.id}" class="${ui.group === g.id ? "on" : ""}">${esc(g.name)}</button>`).join("")
         + `<button data-grp="new" class="${ui.group === "new" ? "on" : ""}">✏️ Alt nume</button>`;
       const body = ui.group === "new"
-        ? `<div class="row"><input id="nn" maxlength="30" placeholder="Scrie numele copilului" value="${sel && !sel.sid ? esc(sel.name) : ""}"><button class="small" data-act="nn">OK</button></div>
-           <p class="note" style="margin-top:10px">Rezultatul se păstrează, dar stelele se dau doar copiilor din Liga Stelelor.</p>`
+        ? `<div class="row"><input id="nn" maxlength="30" placeholder="Scrie numele elevului" value="${sel && !sel.sid ? esc(sel.name) : ""}"><button class="small" data-act="nn">OK</button></div>
+           <p class="note" style="margin-top:10px">Rezultatul se păstrează, dar stelele se dau doar elevilor din Liga Stelelor.</p>`
         : `<div class="kids">${students(ui.group).map(s => kidCard(s, sel && sel.sid === s.id)).join("") || `<p class="empty">Grupa nu are elevi în Liga Stelelor.</p>`}</div>`;
-      left = `<div class="card"><h2>1. Cine joacă acum?</h2><p class="note">Copiii sunt luați din Liga Stelelor.</p><div class="tabs">${tabs}</div>${body}</div>`;
+      left = `<div class="card"><h2>1. Cine joacă acum?</h2><p class="note">Elevii sunt luați din Liga Stelelor.</p><div class="tabs">${tabs}</div>${body}</div>`;
     } else {
       left = `<div class="card"><h2>1. Cum te numești?</h2>
         <div class="row"><input id="nn" maxlength="30" placeholder="Scrie numele tău" value="${esc(ui.homeName)}"><button class="small" data-act="nn">OK</button></div>
@@ -196,8 +209,17 @@
     }
     $("#start").innerHTML = `<div class="start">${left}
       <div class="card"><h2>2. Ce mat exersăm?</h2>${modesHTML()}
-        <div class="who">${sel ? `<span style="font-size:34px">${sel.avatar}</span> Joacă: ${esc(sel.name)}` : `<span class="note">${MOD === "cerc" ? "Alegeți copilul din stânga." : "Scrie-ți numele mai sus."}</span>`}</div>
+        <div class="who">${sel ? `<span style="font-size:34px">${sel.avatar}</span> Joacă: ${esc(sel.name)}` : `<span class="note">${MOD === "cerc" ? "Alegeți elevul din stânga." : "Scrie-ți numele mai sus."}</span>`}</div>
+        ${lipsaHTML(sel)}
         <button class="go" data-act="go" ${sel && ui.modes.length ? "" : "disabled"}>▶ Începe!</button></div></div>`;
+  }
+  /* V5 (15.12.2026): ce maturi îi lipsesc elevului și câte stele ar primi pentru ele */
+  function lipsaHTML(sel) {
+    if (MOD !== "cerc" || !sel || !sel.sid) return "";
+    const f = facute(sel.pid), lipsa = COLECTIE.filter(id => !f.has(id));
+    if (!lipsa.length) return `<p class="lipsa">👑 <b>Colecția completă!</b> Ai dat mat la toate cele ${COLECTIE.length} tipuri.</p>`;
+    return `<p class="lipsa">🎯 <b>Îți lipsesc:</b> ${lipsa.map(id => `${modeById(id).label} (+${modeById(id).stele} ⭐)`).join(", ")}<br>
+      <span class="note">Toate cele ${COLECTIE.length} = 👑 Colecția completă: încă +${Reguli.COLECTIE_STELE} ⭐</span></p>`;
   }
   function takeName() {
     const v = ($("#nn") || {}).value; if (!v || !v.trim()) return;
@@ -260,7 +282,7 @@
     const p = G.player || ui.player, m = G.mode;
     const exp = G.kind === "experiment";
     const steps = G.kind === "intrecere"
-      ? `<div class="steps">${[0, 1, 2].map(i => `<span class="${i < G.run.idx ? "ok" : i === G.run.idx ? "on" : ""}">${i < G.run.idx ? "✓ " + fmt(G.run.times[i]) : "Poziția " + (i + 1)}</span>`).join("")}</div>`
+      ? `<div class="steps">${G.run.n > 1 ? "" : `<span class="on">Poziția unică</span>`}${(G.run.n > 1 ? Array.from({length: G.run.n}, (_, i) => i) : []).map(i => `<span class="${i < G.run.idx ? "ok" : i === G.run.idx ? "on" : ""}">${i < G.run.idx ? "✓ " + fmt(G.run.times[i]) : "Poziția " + (i + 1)}</span>`).join("")}</div>`
       : exp ? `<div class="steps"><span class="${G.part === 1 ? "on" : "ok"}">🔬 Partea 1: apărare corectă</span><span class="${G.part === 2 ? "on" : ""}">Partea 2: regele greșește</span></div>` : "";
     $("#game").innerHTML = `<div class="game">
       <div class="boardwrap"><div class="board" id="board"></div></div>
@@ -405,8 +427,8 @@
     setTimeout(() => {
       if (G !== game || G.over) return;
       const t1 = performance.now();
-      const d = defenderMove(G.b, G.D, G.rng, {ajuta: G.kind === "experiment" && G.part === 2});
-      G.t0 += performance.now() - t1; // cât „se gândește” regele nu intră în timpul copilului
+      const d = G.kind === "intrecere" && G.run.sym ? symDefender() : defenderMove(G.b, G.D, G.rng, {ajuta: G.kind === "experiment" && G.part === 2});
+      G.t0 += performance.now() - t1; // cât „se gândește” regele nu intră în timpul elevului
       const capEl = d.cap ? $(`.pc[data-id="${d.cap.id}"]`) : null;
       G.b = applyM(G.b, d); G.last = d; G.busy = false;
       if (capEl) { capEl.classList.add("boom"); setTimeout(() => capEl.remove(), 950); }
@@ -417,9 +439,16 @@
     }, 450);
   }
 
+  /* întrecerea cu poziția întoarsă (15.12.2026): regele „gândește” în poziția neîntoarsă și mutarea se întoarce înapoi –
+     astfel apărarea e exact aceeași pentru toți elevii */
+  function symDefender() {
+    const k = G.run.sym, d0 = defenderMove(symBoard(G.b, symInv(k)), G.D, null);
+    const from = symSq(d0.from, k), to = symSq(d0.to, k);
+    return legal(G.b, G.D).find(m => m.from === from && m.to === to) || defenderMove(G.b, G.D, null);
+  }
   /* ---------- rezultate ---------- */
   const practice = () => db.attempts.filter(a => a.kind !== "intrecere");
-  /* progresul seriei zilei (doar la cerc, pentru copiii din Ligă) */
+  /* progresul seriei zilei (doar la cerc, pentru elevii din Ligă) */
   function serieHTML(p, mode, rupta = false) {
     const g = grupa(mode), s = SERII[g];
     if (MOD !== "cerc" || !p || !p.sid || !s) return "";
@@ -449,7 +478,7 @@
     const att = {id: uid(), pid: p.pid, sid: p.sid, name: p.name, avatar: p.avatar, color: p.color, group: p.group, mode: G.mode.id,
       ok: result === "mat", result, ms, moves: G.moves, hints: G.hintsUsed, ts: Date.now(), kind: "antrenament"};
     db.attempts.push(att); save();
-    const btns = `<div class="btns"><button class="pri" data-act="again">🔁 Poziție nouă</button>${MOD === "cerc" ? `<button data-act="other">👤 Alt copil</button>` : ""}<button data-act="lb">🏆 Clasament</button></div>`;
+    const btns = `<div class="btns"><button class="pri" data-act="again">🔁 Poziție nouă</button>${MOD === "cerc" ? `<button data-act="other">👤 Alt elev</button>` : ""}<button data-act="lb">🏆 Clasament</button></div>`;
     /* seria zilei: s-a rupt acum? (avea maturi la rând, nu era luată, iar încercarea asta nu e un mat curat) */
     const g0 = grupa(G.mode.id), ser0 = MOD === "cerc" && p.sid && SERII[g0] ? serie(prior, p.pid, g0, att.ts) : null;
     const rupta = !!ser0 && ser0.maturi > 0 && !ser0.luata && (!att.ok || att.hints);
@@ -620,77 +649,121 @@
   }
 
   /* ---------- întrecerea ---------- */
+  /* 15.12.2026: o singură încercare; fiecare elev primește pozițiile întoarse altfel (run.sym); descalificații apar fără loc */
+  const MOTIV = {pat: "PAT", repetare: "Repetare de 3 ori", limita: "50 de mutări", pierdut: "Piesă pierdută", renunt: "Renunțare"};
+  const nPoz = C => (C.positions || []).length || 3;
   function beginContestPosition(run, idx) {
     const C = db.contests.find(c => c.id === run.cid); if (!C || !C.open) return show("contest");
     run.idx = idx;
     const pos = C.positions[idx];
-    beginBoard({b: pos.b.map(x => x && {...x}), A: pos.A, mode: modeById(C.mode), kind: "intrecere", rng: null, run, player: run.player});
+    beginBoard({b: symBoard(pos.b.map(x => x && {...x}), run.sym || 0), A: pos.A, mode: modeById(C.mode), kind: "intrecere", rng: null, run, player: run.player});
   }
   function finishContestPosition(result, ms, cap) {
     const run = G.run, C = db.contests.find(c => c.id === run.cid);
     run.times.push(ms); run.moves.push(G.moves);
     const back = `<div class="btns"><button class="pri" data-act="contest">🏁 Înapoi la întrecere</button></div>`;
     const entry = ok => ({pid: run.player.pid, sid: run.player.sid, name: run.player.name, avatar: run.player.avatar, color: run.player.color,
-      times: run.times.slice(), moves: run.moves.slice(), total: run.times.reduce((a, x) => a + x, 0), ok, ts: Date.now()});
+      times: run.times.slice(), moves: run.moves.slice(), total: run.times.reduce((a, x) => a + x, 0), ok, ts: Date.now(),
+      result, poz: run.idx, sym: run.sym || 0, cap: cap ? cap.t : null});
     if (result !== "mat") {
       if (C) { C.entries.push(entry(false)); save(); }
-      return failModal(result, cap, numsHTML(ms, G.moves), back, 900, `<p class="warn">Întrecerea s-a încheiat la poziția ${run.idx + 1} din 3. Încercarea nu se clasează.</p>`);
+      return failModal(result, cap, numsHTML(ms, G.moves), back, 900,
+        `<p class="warn">Descalificat la poziția ${run.idx + 1} din ${run.n}. În clasamentul întrecerii apari fără loc, cu motivul.</p>`);
     }
-    if (run.idx < 2) {
-      return setTimeout(() => modalV(`<div class="res mat"><div class="em">✅</div><h1>Poziția ${run.idx + 1} din 3</h1>
+    if (run.idx < run.n - 1) {
+      return setTimeout(() => modalV(`<div class="res mat"><div class="em">✅</div><h1>Poziția ${run.idx + 1} din ${run.n}</h1>
         ${numsHTML(ms, G.moves)}<p>Timp total până acum: <b>${fmt(run.times.reduce((a, x) => a + x, 0))}</b></p>
         <div class="btns"><button class="pri" data-act="next">▶ Poziția ${run.idx + 2}</button></div></div>`), 700);
     }
     const e = entry(true);
     if (C) { C.entries.push(e); save(); }
     const rk = C ? contestRanking(C) : [], place = rk.findIndex(x => x === e) + 1;
-    const prevBest = C ? C.entries.filter(x => x.pid === e.pid && x.ok && x !== e).sort((a, b) => a.total - b.total)[0] : null;
     if (place === 1) setTimeout(() => { sfx.record(); flash("gold"); confetti(220, GOLD); }, 700);
     setTimeout(() => modalV(`<div class="res mat">${place === 1 ? `<div class="crown">👑</div>` : ""}<div class="em">🏁</div><h1>Gata!</h1>
-      ${place ? `<div class="ribbon ${place > 3 ? "pb" : ""}">${MEDAL[place - 1] || ""} Locul ${place} în întrecere<small>${place === 1 ? "Ești primul!" : "Mai poți încerca o dată, dacă permite profesorul"}</small></div>`
-        : `<p>Rezultatul tău mai bun rămâne ${prevBest ? fmt(prevBest.total) : ""}.</p>`}
+      ${place ? `<div class="ribbon ${place > 3 ? "pb" : ""}">${MEDAL[place - 1] || ""} Locul ${place} în întrecere<small>${place === 1 ? "Ești primul!" : "Felicitări!"}</small></div>` : ""}
       <div class="nums"><div><b>${fmt(e.total)}</b>timp total</div><div><b>${e.moves.reduce((a, x) => a + x, 0)}</b>mutări</div></div>
-      <p>${e.times.map((t, i) => `Poziția ${i + 1}: ${fmt(t)}`).join(" · ")}</p>${back}</div>`), 900);
+      ${run.n > 1 ? `<p>${e.times.map((t, i) => `Poziția ${i + 1}: ${fmt(t)}`).join(" · ")}</p>` : ""}${back}</div>`), 900);
+  }
+  /* numele elevului din întrecere (din încercări, din lista celor care au pornit sau din Ligă) */
+  function cine(C, pid) {
+    const e = C.entries.find(x => x.pid === pid) || (C.joined || []).find(j => j.pid === pid && j.name);
+    if (e) return e;
+    const s = liga && liga.students.find(x => x.id === pid);
+    return s ? s : {name: pid.startsWith("n:") ? pid.slice(2) : pid, avatar: "🙂", color: "#6c4cff"};
+  }
+  /* motivul descalificării, pe scurt */
+  function motiv(e) {
+    if (!e) return "<b>Neterminat</b> – a pornit, dar nu are rezultat";
+    const poz = e.poz != null ? e.poz : e.times.length - 1;
+    const m = e.result === "pierdut" && e.cap ? `Piesă pierdută (${NAME[e.cap]})` : MOTIV[e.result] || "descalificat";
+    return `${e.times.slice(0, poz).map(fmt).join(" · ")}${poz ? " · " : ""}<b>❌ Poz. ${poz + 1}: ${m}</b>${e.result ? ` (după ${fmt(e.times[poz])})` : ""}`;
   }
   function renderContest() {
-    const C = openContest();
+    const C = openContest(), now = Date.now();
     if (!C) {
-      const last = db.contests.filter(c => !c.open).sort((a, b) => b.ts - a.ts)[0];
+      const last = db.contests.filter(c => !c.open).sort((a, b) => b.ts - a.ts)[0], m = modeById(ui.cMode);
       $("#contest").innerHTML = `<div class="wrap"><div class="card"><h2>🏁 Întrecere nouă</h2>
-        <p class="note">Toți copiii primesc aceleași 3 poziții. Se adună timpul celor 3 poziții. Indiciile sunt oprite. Primii trei primesc 3 – 2 – 1 stele în Liga Stelelor
-          (ultimul participant nu ia stea: la 2 copii – doar locul 1, la 3 copii – locurile 1 și 2). Un copil participă la cel mult ${MAX_INTRECERI} întreceri pe zi.
-          Stele se dau la cel mult ${MAX_PREMIATE} întreceri pe zi pentru fiecare grupă.</p>
+        <p class="note">Toți elevii primesc aceleași poziții (3; la ${ACTIVE.filter(id => modeById(id).poz === 1).map(id => modeById(id).label).join(" și ")} – una singură), întoarse sau oglindite diferit pentru fiecare elev.
+          Se adună timpul pozițiilor. Indiciile sunt oprite. <b>Fiecare elev are o singură încercare</b> (la o problemă tehnică – încă o șansă cu PIN-ul profesorului).
+          Primii trei primesc stele în Liga Stelelor (ultimul participant nu ia stea: la 2 elevi – doar locul 1, la 3 elevi – locurile 1 și 2). Un elev participă la cel mult ${MAX_INTRECERI} întreceri pe zi.
+          Întreceri cu stele pe zi, pe grupă, pentru fiecare tip de mat: ${limPremiate("KRR")} la maturile simple, ${limPremiate("KR")} la cele semi-grele și grele.</p>
         <div class="lbl note"><b>Grupa:</b></div><div class="tabs">${groups().map(g => `<button data-cg="${g.id}" class="${ui.cGroup === g.id ? "on" : ""}">${esc(g.name)}</button>`).join("")}</div>
         <div class="lbl note"><b>Tipul de mat:</b></div>
         ${modeButtons(id => ui.cMode === id, "cm", true)}
-        ${premiateAzi(db.contests, ui.cGroup, Date.now()) >= MAX_PREMIATE ? `<p class="warn">Întrecere fără stele: azi grupa a avut deja ${MAX_PREMIATE} întreceri cu stele.</p>` : ""}
+        <p class="note">${m.label}: ${m.poz === 1 ? "1 poziție" : `${m.poz || 3} poziții`} · locurile 1 – 2 – 3: <b>${csOf(m.id).join(" – ")}</b> stele ·
+          azi ${premiateAzi(db.contests, ui.cGroup, m.id, now)} din ${limPremiate(m.id)} întreceri cu stele la acest tip</p>
+        ${premiateAzi(db.contests, ui.cGroup, m.id, now) >= limPremiate(m.id) ? `<p class="warn">Întrecere fără stele: azi grupa a avut deja ${limPremiate(m.id)} întreceri cu stele la ${m.label}.</p>` : ""}
         <button class="go" data-act="newc">🏁 Începe întrecerea</button></div>
         ${last ? `<div class="card"><h2>Ultima întrecere</h2><p class="note">${new Date(last.ts).toLocaleDateString("ro-RO")} · ${esc(groupName(last.group))} · ${modeById(last.mode).label}</p>${contestTable(last)}</div>` : ""}</div>`;
       return;
     }
     const done = new Map(); contestRanking(C).forEach(e => done.set(e.pid, e));
-    const now = Date.now(), inC = participanti(C), L = locuriPremiate(C);
-    const kid = s => { const n = intreceriAzi(db.contests, s.id, now), full = n >= MAX_INTRECERI && !inC.has(s.id);
-      return kidCard(s, false, done.has(s.id) ? `<span class="done">✓ ${fmt(done.get(s.id).total)}</span>` : "", full ? "full" : "",
-        `<span class="cnt">${full ? `azi: ${n}/${MAX_INTRECERI} – gata` : `întreceri azi: ${n}/${MAX_INTRECERI}`}</span>`); };
+    const dq = new Map(); contestDisq(C).forEach(d => dq.set(d.pid, d));
+    const inC = participanti(C), L = locuriPremiate(C), m = modeById(C.mode);
+    const kid = s => { const n = intreceriAzi(db.contests, s.id, now), jucat = inC.has(s.id), full = n >= MAX_INTRECERI && !jucat;
+      const mark = done.has(s.id) ? `<span class="done">✓ ${fmt(done.get(s.id).total)}</span>` : dq.has(s.id) ? `<span class="done dq">${dq.get(s.id).e ? "❌" : "⏳"}</span>` : "";
+      return kidCard(s, false, mark, full ? "full" : jucat ? "jucat" : "",
+        `<span class="cnt">${jucat ? "a jucat" : full ? `azi: ${n}/${MAX_INTRECERI} – gata` : `întreceri azi: ${n}/${MAX_INTRECERI}`}</span>`); };
     $("#contest").innerHTML = `<div class="wrap">
-      <div class="card"><div class="lbtop"><h2 style="margin:0">🏁 Întrecere: ${ico(modeById(C.mode))} ${modeById(C.mode).label} · ${esc(groupName(C.group))}</h2></div>
-        <p class="note">Atingeți copilul care joacă acum. Fiecare joacă aceleași 3 poziții; contează cel mai bun total.
-          Copiii gri au participat azi la ${MAX_INTRECERI} întreceri – îi puteți lăsa încă o dată, atingându-i.</p>
-        ${C.faraStele ? `<p class="warn">Întrecere fără stele: azi grupa a avut deja ${MAX_PREMIATE} întreceri cu stele.</p>` : ""}
+      <div class="card"><div class="lbtop"><h2 style="margin:0">🏁 Întrecere: ${ico(m)} ${m.label} · ${esc(groupName(C.group))}</h2></div>
+        <p class="note">Atingeți elevul care joacă acum. ${nPoz(C) === 1 ? "O poziție" : `${nPoz(C)} poziții`}, aceleași pentru toți (întoarse altfel pe tablă). <b>O singură încercare</b>:
+          la o problemă tehnică – butonul ↺ din clasament și PIN-ul profesorului. Elevii gri au participat azi la ${MAX_INTRECERI} întreceri – îi puteți lăsa încă o dată, atingându-i.</p>
+        ${C.faraStele ? `<p class="warn">Întrecere fără stele: azi grupa a avut deja ${limPremiate(C.mode)} întreceri cu stele la ${m.label}.</p>` : ""}
         <div class="kids">${students(C.group).map(kid).join("")}</div>
         <div class="row" style="margin-top:12px"><input id="cn" maxlength="30" placeholder="Alt nume (fără stele)"><button class="small" data-act="cname">▶ Joacă</button></div></div>
-      <div class="card"><h2>Clasamentul întrecerii</h2>${contestTable(C)}
+      <div class="card"><h2>Clasamentul întrecerii</h2>${contestTable(C, true)}
         <div class="lbtop" style="margin-top:14px"><button class="small danger" data-act="cancel">Anulează întrecerea</button><span class="sp"></span>
-          <button class="award" data-act="award" ${contestRanking(C).length ? "" : "disabled"}>${L ? `⭐ Încheie întrecerea: ${Reguli.CONTEST_STARS.slice(0, L).join(" – ")} stele` : "🏁 Încheie întrecerea (fără stele)"}</button></div>
-        <p class="note" style="margin-top:8px">Au participat: ${inC.size} ${inC.size === 1 ? "copil" : "copii"}. ${C.faraStele ? "" : inC.size < 2 ? "Stele se dau de la 2 participanți." : inC.size < 4 ? `Primesc stele primele ${L === 1 ? "locul 1" : `${L} locuri`} (ultimul nu ia stea).` : ""}</p></div></div>`;
+          <button class="award" data-act="award" ${contestRanking(C).length ? "" : "disabled"}>${L ? `⭐ Încheie întrecerea: ${csOf(C.mode).slice(0, L).join(" – ")} stele` : "🏁 Încheie întrecerea (fără stele)"}</button></div>
+        <p class="note" style="margin-top:8px">Au participat: ${inC.size} ${inC.size === 1 ? "elev" : "elevi"}. ${C.faraStele ? "" : inC.size < 2 ? "Stele se dau de la 2 participanți." : inC.size < 4 ? `Primesc stele primele ${L === 1 ? "locul 1" : `${L} locuri`} (ultimul nu ia stea).` : ""}</p></div></div>`;
   }
-  function contestTable(C) {
-    const rk = contestRanking(C);
-    if (!rk.length) return `<div class="empty">Încă nu a terminat nimeni cele 3 poziții.</div>`;
-    return `<table><tr><th></th><th>Copilul</th><th>Total</th><th>Pozițiile</th><th>Mutări</th></tr>${rk.map((e, i) => `<tr><td class="rk">${MEDAL[i] || i + 1}</td>
-      <td><span class="av" style="background:${e.color}33">${e.avatar}</span>${esc(e.name)}</td><td class="t">${fmt(e.total)}</td>
-      <td class="sm">${e.times.map(fmt).join(" · ")}</td><td>${e.moves.reduce((a, x) => a + x, 0)}</td></tr>`).join("")}</table>`;
+  function contestTable(C, live = false) {
+    const rk = contestRanking(C), dq = contestDisq(C), an = C.anulate || [];
+    if (!rk.length && !dq.length && !an.length) return `<div class="empty">Încă nu a jucat nimeni.</div>`;
+    const multi = nPoz(C) > 1;
+    const nm = p => `<span class="av" style="background:${p.color}33">${p.avatar}</span>${esc(p.name)}`;
+    const re = pid => live ? `<td class="re"><button class="small ghost" data-retry="${esc(pid)}" title="Problemă tehnică – încă o șansă (PIN-ul profesorului)">↺</button></td>` : "";
+    const cols = live ? 6 : 5;
+    return `<table><tr><th></th><th>Elevul</th><th>Total</th><th>${multi ? "Pozițiile" : "Poziția"}</th><th>Mutări</th>${live ? "<th></th>" : ""}</tr>
+      ${rk.map((e, i) => `<tr><td class="rk">${MEDAL[i] || i + 1}</td><td>${nm(e)}</td><td class="t">${fmt(e.total)}</td>
+        <td class="sm">${multi ? e.times.map(fmt).join(" · ") : "✓"}</td><td>${e.moves.reduce((a, x) => a + x, 0)}</td>${re(e.pid)}</tr>`).join("")}
+      ${dq.length ? `<tr class="sep"><td colspan="${cols}">Descalificați – fără loc</td></tr>` : ""}
+      ${dq.map(d => `<tr class="dq"><td class="rk">—</td><td>${nm(cine(C, d.pid))}</td><td class="t">❌ Descalificat</td>
+        <td class="sm">${motiv(d.e)}</td><td>${d.e ? d.e.moves.reduce((a, x) => a + x, 0) : ""}</td>${re(d.pid)}</tr>`).join("")}
+      ${an.map(a => `<tr class="anul"><td class="rk">↺</td><td>${nm(cine(C, a.pid))}</td><td class="sm">anulată</td><td class="sm" colspan="${cols - 3}">problemă tehnică, încă o șansă cu PIN-ul · ${a.ce}</td></tr>`).join("")}</table>`;
+  }
+  /* „Încă o șansă – problemă tehnică”: încercarea elevului se anulează și cartonașul lui se poate atinge din nou */
+  function incaOSansa(C, pid) {
+    const p = cine(C, pid);
+    cerePIN(`Încă o șansă: ${p.name}`, () => {
+      const ok = contestRanking(C).find(e => e.pid === pid), d = contestDisq(C).find(x => x.pid === pid);
+      const ce = ok ? `avea ${fmt(ok.total)}` : d && d.e ? motiv(d.e).replace(/<[^>]+>/g, "") : "neterminat";
+      C.entries.forEach(e => { if (e.pid === pid && !e.anulata) { e.anulata = true; e.anulataTs = Date.now(); } });
+      C.joined = (C.joined || []).filter(j => j.pid !== pid);
+      (C.anulate = C.anulate || []).push({pid, ts: Date.now(), ce});
+      save(); renderContest();
+      modal(`<div class="res"><div class="em">↺</div><h1>Încă o șansă</h1><p>Încercarea lui ${esc(p.name)} a fost anulată (problemă tehnică).<br>Atingeți acum cartonașul elevului ca să joace din nou.</p>
+        <div class="btns"><button class="pri" data-act="close">Bine</button></div></div>`);
+    });
   }
   $("#contest").addEventListener("click", e => {
     const t = e.target.closest("button"); if (!t) return;
@@ -699,30 +772,64 @@
     if (t.dataset.cm) { ui.cMode = t.dataset.cm; save(); return renderContest(); }
     if (t.dataset.act === "newc") {
       const mode = modeById(ui.cMode);
-      db.contests.push({id: uid(), mode: mode.id, group: ui.cGroup, positions: [0, 1, 2].map(() => genPosition(mode)), open: true, ts: Date.now(), entries: [], joined: [],
-        faraStele: premiateAzi(db.contests, ui.cGroup, Date.now()) >= MAX_PREMIATE});
+      db.contests.push({id: uid(), mode: mode.id, group: ui.cGroup, positions: Array.from({length: mode.poz || 3}, () => genPosition(mode)), open: true, ts: Date.now(), entries: [], joined: [],
+        faraStele: premiateAzi(db.contests, ui.cGroup, mode.id, Date.now()) >= limPremiate(mode.id)});
       save(); return renderContest();
     }
     if (!C) return;
+    if (t.dataset.retry) return incaOSansa(C, t.dataset.retry);
     let player = null;
     if (t.dataset.kid) { const s = liga.students.find(x => x.id === t.dataset.kid); player = {pid: s.id, sid: s.id, name: s.name, avatar: s.avatar, color: s.color, group: s.group}; }
     if (t.dataset.act === "cname") { const v = $("#cn").value.trim(); if (!v) return; player = {pid: "n:" + v.toLowerCase(), sid: null, name: v, avatar: "🙂", color: "#6c4cff", group: null}; }
     if (player) {
-      /* cel mult 5 întreceri pe zi; profesorul poate permite încă una */
+      /* o singură încercare: cine a pornit deja nu mai joacă (doar cu „Încă o șansă” și PIN-ul profesorului) */
+      if (participanti(C).has(player.pid)) return modal(`<div class="res"><div class="em">🔒</div><h1>${esc(player.name)} a jucat deja</h1>
+        <p>În întrecere fiecare elev are <b>o singură încercare</b>.<br>Doar la o problemă tehnică profesorul poate da încă o șansă: butonul ↺ din clasamentul întrecerii, cu PIN-ul profesorului.</p>
+        <div class="btns"><button class="pri" data-act="close">Bine</button></div></div>`);
+      /* cel mult 10 întreceri pe zi; profesorul poate permite încă una */
       const n = intreceriAzi(db.contests, player.pid, Date.now());
-      if (n >= MAX_INTRECERI && !participanti(C).has(player.pid)
-        && !confirm(`${player.name} a participat azi la ${n} întreceri (limita este ${MAX_INTRECERI}).
+      if (n >= MAX_INTRECERI && !confirm(`${player.name} a participat azi la ${n} întreceri (limita este ${MAX_INTRECERI}).
 
 Mai permiteți o dată?`)) return;
       C.joined = C.joined || [];
-      if (!C.joined.some(j => j.pid === player.pid)) { C.joined.push({pid: player.pid, ts: Date.now()}); save(); }
-      return beginContestPosition({cid: C.id, player, idx: 0, times: [], moves: []}, 0);
+      C.joined.push({pid: player.pid, ts: Date.now(), name: player.name, avatar: player.avatar, color: player.color});
+      C.symN = (C.symN || 0) + 1; save();
+      return beginContestPosition({cid: C.id, player, idx: 0, times: [], moves: [], n: nPoz(C), sym: (C.symN - 1) % 8}, 0);
     }
     if (t.dataset.act === "cancel" && confirm("Anulați întrecerea fără să dați stele?")) { C.open = false; C.cancelled = true; save(); return renderContest(); }
     if (t.dataset.act === "award") { t.disabled = true; return awardContest(C); }
   });
+  /* ---------- PIN-ul profesorului (15.12.2026): același ca la testul „Expediția Regelui” (aceeași cheie, același browser) ---------- */
+  const PINK = "testEvaluare.v1.pin";
+  function hashS(str) { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); }
+  const pinHash = p => hashS("sah-ccact:" + p);
+  function cerePIN(title, cb) {
+    const has = !!localStorage.getItem(PINK);
+    const m = modal(`<div class="res pinres"><div class="em">🔐</div><h1>${esc(title)}</h1>
+      ${has ? `<p>Introduceți PIN-ul profesorului<br><span class="note">(același ca la testul „Expediția Regelui”)</span></p><input type="password" id="pin1" inputmode="numeric" maxlength="8" autocomplete="off">`
+        : `<p>Prima folosire pe acest calculator: alegeți un PIN de 4 cifre (elevii nu trebuie să-l știe).<br><span class="note">Același PIN îl va cere și testul „Expediția Regelui”.</span></p>
+           <div class="row"><input type="password" id="pin1" inputmode="numeric" maxlength="4" placeholder="PIN nou" autocomplete="off"><input type="password" id="pin2" inputmode="numeric" maxlength="4" placeholder="încă o dată" autocomplete="off"></div>`}
+      <p class="warn" id="pine" style="display:none;margin-top:10px"></p>
+      <div class="btns"><button class="pri" data-pin="ok">Confirm</button><button data-act="close">Renunț</button></div>
+      ${has ? `<p class="note">Ați uitat PIN-ul? Deschideți testul „Expediția Regelui” → „Am uitat PIN-ul” (cu codul de rezervă).</p>` : ""}</div>`);
+    const err = t => { const x = m.querySelector("#pine"); x.textContent = t; x.style.display = ""; };
+    const go = () => {
+      const p = m.querySelector("#pin1").value.trim();
+      if (!has) {
+        if (!/^\d{4}$/.test(p)) return err("PIN-ul trebuie să aibă exact 4 cifre.");
+        if (p !== m.querySelector("#pin2").value.trim()) return err("Cele două PIN-uri nu coincid.");
+        localStorage.setItem(PINK, pinHash(p));
+      } else if (pinHash(p) !== localStorage.getItem(PINK)) { m.querySelector("#pin1").value = ""; return err("PIN greșit."); }
+      m.remove(); cb();
+    };
+    m.addEventListener("click", e => { if (e.target.closest("[data-pin]")) go(); });
+    m.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+    setTimeout(() => m.querySelector("#pin1").focus(), 50);
+  }
   function awardContest(C) {
-    if (!C.faraStele && premiateAzi(db.contests, C.group, Date.now()) >= MAX_PREMIATE) C.faraStele = true;
+    if (!C.faraStele && premiateAzi(db.contests, C.group, C.mode, Date.now()) >= limPremiate(C.mode)) C.faraStele = true;
     const awards = contestAwards(C), rk = contestRanking(C).slice(0, 3);
     C.stele = awards.reduce((s, a) => s + a.value, 0);
     let res = [], err = "";
@@ -742,7 +849,7 @@ Mai permiteți o dată?`)) return;
     sfx.record(); setTimeout(() => confetti(200, GOLD), 900);
     [2, 1, 0].forEach((i, k) => {
       const e = rk[i]; if (!e) return;
-      const r = res.find(x => x.sid === e.sid), n = Reguli.CONTEST_STARS[i];
+      const r = res.find(x => x.sid === e.sid), n = csOf(C.mode)[i];
       flyStars(m.querySelector("#pav" + i), r ? n : 0, j => { m.querySelector("#ptot" + i).innerHTML = `⭐ ${r.inainte + j + 1} <span class="plus">+${j + 1}</span>`; }, 1800 + k * 1700);
     });
   }
@@ -756,7 +863,7 @@ Mai permiteți o dată?`)) return;
         <div class="tabs" style="margin:0"><button data-scope="today" class="${ui.lbScope === "today" ? "on" : ""}">Azi</button><button data-scope="all" class="${ui.lbScope === "all" ? "on" : ""}">Toate timpurile</button></div></div>
       ${MOD === "cerc" ? `<div class="tabs">${groups().map(g => `<button data-lg="${g.id}" class="${ui.lbGroup === g.id ? "on" : ""}">${esc(g.name)}</button>`).join("")}</div>` : ""}
       <div class="tabs">${ACTIVE.map(modeById).map(m => `<button data-lbm="${m.id}" class="${ui.lbMode === m.id ? "on" : ""}">${ico(m)} ${m.label}</button>`).join("")}</div>
-      ${rows.length ? `<table><tr><th></th><th>${MOD === "cerc" ? "Copilul" : "Numele"}</th><th>Cel mai bun timp</th><th>Mutări</th><th>Încercări</th></tr>
+      ${rows.length ? `<table><tr><th></th><th>${MOD === "cerc" ? "Elevul" : "Numele"}</th><th>Cel mai bun timp</th><th>Mutări</th><th>Încercări</th></tr>
         ${rows.map((r, i) => `<tr><td class="rk">${MEDAL[i] || i + 1}</td><td><span class="av" style="background:${r.a.color}33">${r.a.avatar}</span>${esc(r.a.name)}${r.a.hints ? " 💡" : ""}</td>
           <td class="t">${fmt(r.a.ms)}</td><td>${r.a.moves}</td><td>${r.tries}</td></tr>`).join("")}</table>`
         : `<div class="empty">Încă nu este niciun mat ${ui.lbScope === "today" ? "azi " : ""}la „${modeById(ui.lbMode).label}”.</div>`}
@@ -767,7 +874,7 @@ Mai permiteți o dată?`)) return;
       const prog = weeklyProgress(practice(), ui.lbGroup, Date.now()).slice(0, 5);
       html += `<div class="card"><h2>📈 Progresul săptămânii · ${esc(groupName(ui.lbGroup))}</h2>
         <p class="note">Cât și-a îmbunătățit fiecare recordul personal față de săptămânile trecute (fără indicii).</p>
-        ${prog.length ? `<table><tr><th></th><th>Copilul</th><th>Progres</th><th>Tipul</th><th>Înainte → acum</th></tr>${prog.map((x, i) => `<tr><td class="rk">${i + 1}</td>
+        ${prog.length ? `<table><tr><th></th><th>Elevul</th><th>Progres</th><th>Tipul</th><th>Înainte → acum</th></tr>${prog.map((x, i) => `<tr><td class="rk">${i + 1}</td>
           <td><span class="av" style="background:${x.color}33">${x.avatar}</span>${esc(x.name)}</td><td class="t">−${Math.round(x.pct * 100)}%</td>
           <td class="sm">${modeById(x.mode).label}</td><td class="sm">${fmt(x.inainte)} → ${fmt(x.acum)}</td></tr>`).join("")}</table>` : `<div class="empty">Încă nu are nimeni un record îmbunătățit săptămâna aceasta.</div>`}
         <div class="lbtop" style="margin-top:14px"><span class="sp"></span>${given ? `<span class="note">✅ Steaua săptămânii a fost dată: ${esc(given.name)}</span>`
@@ -776,7 +883,7 @@ Mai permiteți o dată?`)) return;
     /* păstrarea datelor: doar la cerc (cu Liga Stelelor), nu și pe site/telefon */
     if (MOD === "cerc") html += `<div class="card"><h2>💾 Păstrarea rezultatelor</h2>
       <p class="note">Copia de rezervă din Liga Stelelor (⚙️ Setări → 💾 Date) păstrează acum și rezultatele de aici: toate încercările, timpii, recordurile și întrecerile. Puteți salva aceeași copie și de aici.</p>${backupHTML(false)}
-      <div class="lbtop" style="margin:12px 0 0"><span class="note" style="margin:0">Tabel cu recordurile fiecărui copil și rezultatele întrecerilor, de deschis în Excel.</span><span class="sp"></span>
+      <div class="lbtop" style="margin:12px 0 0"><span class="note" style="margin:0">Tabel cu recordurile fiecărui elev și rezultatele întrecerilor, de deschis în Excel.</span><span class="sp"></span>
         <button class="small" data-act="csv">📊 Recordurile în Excel</button></div></div>`;
     $("#lb").innerHTML = html + "</div>";
   }

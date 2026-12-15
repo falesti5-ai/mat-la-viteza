@@ -1,16 +1,19 @@
 /* Mat la viteză – logica de șah (regi, dame, turnuri, nebuni și cai; fără pioni). Tabla: 64 de câmpuri, a1 = 0, h8 = 63. */
 (function (root) {
-  /* grp: grele / mixt (damă + piesă ușoară) / usoare / experiment; stele = câte stele dă primul mat (după dificultate);
+  /* grp: grele / mixt (damă + piesă ușoară) / usoare / experiment – seriile zilei;
+     sub (15.12.2026): subgrupa pentru elevi și întreceri – simple / semi (semi-grele) / dificile;
+     stele = câte stele dă primul mat; bonus = stelele pentru record și Fulger; cs = stelele locurilor 1-2-3 la întrecere;
+     lim = câte întreceri cu stele pe zi la acest tip (pe grupă); poz = câte poziții are întrecerea;
      fix: regele atacantului stă înghețat într-un colț (matul se dă fără ajutorul lui) */
   const MODES = [
-    {id: "KR",  label: "Rege + Turn",         ic: "♜",  pieces: ["R"],      minCage: 14, grp: "grele",  stele: 1},
-    {id: "KRR", label: "Rege + 2 Turnuri",    ic: "♜♜", pieces: ["R", "R"], minCage: 8,  grp: "grele",  stele: 1},
-    {id: "KQ",  label: "Rege + Damă",         ic: "♛",  pieces: ["Q"],      minCage: 10, grp: "grele",  stele: 1},
-    {id: "KQR", label: "Rege + Damă + Turn",  ic: "♛♜", pieces: ["Q", "R"], minCage: 6,  grp: "grele",  stele: 1},
-    {id: "QB",  label: "Damă + Nebun 🔒", ic: "♛♝", pieces: ["Q", "B"], minCage: 14, grp: "mixt", stele: 2, fix: true},
-    {id: "QN",  label: "Damă + Cal 🔒",   ic: "♛♞", pieces: ["Q", "N"], minCage: 14, grp: "mixt", stele: 2, fix: true},
-    {id: "KBB", label: "Rege + 2 Nebuni",     ic: "♝♝", pieces: ["B", "B"], minCage: 14, grp: "usoare", stele: 3},
-    {id: "KBN", label: "Rege + Nebun + Cal",  ic: "♝♞", pieces: ["B", "N"], minCage: 16, grp: "usoare", stele: 10},
+    {id: "KR",  label: "Rege + Turn",         ic: "♜",  pieces: ["R"],      minCage: 14, grp: "grele",  stele: 2, sub: "semi", bonus: 1, cs: [3, 2, 1], lim: 3, poz: 3},
+    {id: "KRR", label: "Rege + 2 Turnuri",    ic: "♜♜", pieces: ["R", "R"], minCage: 8,  grp: "grele",  stele: 1, sub: "simple", bonus: 1, cs: [3, 2, 1], lim: 2, poz: 3},
+    {id: "KQ",  label: "Rege + Damă",         ic: "♛",  pieces: ["Q"],      minCage: 10, grp: "grele",  stele: 2, sub: "semi", bonus: 1, cs: [3, 2, 1], lim: 3, poz: 3},
+    {id: "KQR", label: "Rege + Damă + Turn",  ic: "♛♜", pieces: ["Q", "R"], minCage: 6,  grp: "grele",  stele: 1, sub: "simple", bonus: 1, cs: [3, 2, 1], lim: 2, poz: 3},
+    {id: "QB",  label: "Damă + Nebun 🔒", ic: "♛♝", pieces: ["Q", "B"], minCage: 14, grp: "mixt", stele: 3, sub: "grele", bonus: 2, cs: [4, 3, 2], lim: 3, poz: 3, fix: true},
+    {id: "QN",  label: "Damă + Cal 🔒",   ic: "♛♞", pieces: ["Q", "N"], minCage: 14, grp: "mixt", stele: 3, sub: "grele", bonus: 2, cs: [4, 3, 2], lim: 3, poz: 3, fix: true},
+    {id: "KBB", label: "Rege + 2 Nebuni",     ic: "♝♝", pieces: ["B", "B"], minCage: 14, grp: "usoare", stele: 5, sub: "grele", bonus: 3, cs: [5, 4, 3], lim: 3, poz: 1},
+    {id: "KBN", label: "Rege + Nebun + Cal",  ic: "♝♞", pieces: ["B", "N"], minCage: 16, grp: "usoare", stele: 10, sub: "grele", bonus: 5, cs: [5, 4, 3], lim: 3, poz: 1},
     {id: "KNN", label: "Rege + 2 Cai",        ic: "♞♞", pieces: ["N", "N"], minCage: 16, grp: "experiment", stele: 0},
   ];
   /* tipuri scoase (rămân doar pentru numele din istoric) */
@@ -57,6 +60,11 @@
   }
   const isMate = (b, c) => legal(b, c).length === 0 && inCheck(b, c);
   /* cheia poziției pentru regula repetării de 3 ori: așezarea pieselor + cine e la mutare */
+  /* 15.12.2026: cele 8 simetrii ale tablei (k: bit 1 – oglindă stânga-dreapta, bit 2 – sus-jos, bit 4 – diagonala).
+     Fără pioni, poziția întoarsă are exact aceeași dificultate. */
+  const symSq = (s, k) => { let f = F(s), r = R(s); if (k & 4) [f, r] = [r, f]; if (k & 1) f = 7 - f; if (k & 2) r = 7 - r; return r * 8 + f; };
+  const symInv = k => [0, 1, 2, 3, 4, 5, 6, 7].find(j => [1, 8, 13, 50].every(s => symSq(symSq(s, k), j) === s));
+  const symBoard = (b, k) => { const nb = Array(64).fill(null); b.forEach((p, s) => { if (p) nb[symSq(s, k)] = p; }); return nb; };
   const posKey = (b, side) => b.map(p => p ? p.c + p.t : ".").join("") + side;
 
   /* „cușca” regelui: câmpurile la care ajunge fără să treacă prin câmpuri atacate */
@@ -148,6 +156,7 @@
      Nebun + Cal: fuge de colțurile de culoarea nebunului. Regele atacantului înghețat: stă departe de el.
      rng === null → deterministă (pentru întrecere).
      opts.ajuta: apărătorul „greșește” (experimentul cu 2 cai): intră singur în matul dintr-o mutare și caută colțul. */
+  const APARARE = {atac: 10, spre: 2, mat2: true}; // ponderile apărării (15.12.2026; înainte: atac 6, fără „spre” și fără mat2)
   function defenderMove(b, D, rng = Math.random, opts = {}) {
     const ms = legal(b, D), A = opp(D);
     if (opts.ajuta) {
@@ -168,9 +177,15 @@
       let sc;
       if (opts.ajuta) sc = -center * 2 + (rng ? rng() * 1.5 : 0); // merge spre colț
       else {
-        const threat = hanging(nb, A).length ? 6 : 0;
+        /* 15.12.2026: regele merge spre cea mai apropiată piesă neapărată (atacantul pierde timp s-o mute)
+           și evită matul în 2, nu doar matul în 1 */
+        const threat = hanging(nb, A).length ? APARARE.atac : 0;
+        const free = nb.map((p, s) => p && p.c === A && p.t !== "K" && !attacked(nb, s, A) ? s : -1).filter(s => s >= 0);
+        // la Nebun + Cal nu: acolo regele trebuie să stea în centru, iar piesele îl trag spre margine (apărarea de acolo e reglată separat)
+        const near = free.length && !gc.length ? APARARE.spre * (7 - Math.min(...free.map(s => cheb(m.to, s)))) : 0;
         const away = frozen ? 2 * Math.min(cheb(m.to, ak), 4) : 0;
         let pen = mateIn1(nb, A) ? -1000 : 0, corner = 0;
+        if (!pen && !gc.length && APARARE.mat2 && forcedMate(nb, A, 2)) pen = -500;
         if (gc.length) {
           /* Nebun + Cal (27.11.2026): 1) nu intră în mat forțat în 2 mutări (lângă margine nici în 3);
              2) stă în centru cât poate – colțul bun pentru el contează doar lângă margine;
@@ -179,7 +194,7 @@
           if (!pen) pen = forcedMate(nb, A, 2) ? -900 : d <= 1 && forcedMate(nb, A, 3) ? -800 : 0;
           corner = 8 * d + 2 * Math.min(...gc.map(c => cheb(m.to, c))) + (CORNERS.includes(m.to) ? -6 : 0);
         }
-        sc = cage(nb, D).size * 3 + center + threat + pen + corner + away + (rng ? rng() * 1.5 : 0);
+        sc = cage(nb, D).size * 3 + center + threat + near + pen + corner + away + (rng ? rng() * 1.5 : 0);
       }
       if (sc > bs) { bs = sc; best = m; }
     }
@@ -187,7 +202,7 @@
   }
 
   const api = {MODES, OLD_MODES, CORNERS, F, R, opp, cheb, attacksFrom, attacked, kingSq, inCheck, applyM, legal, isMate, mateIn1, forcedMate, edgeDist, posKey, cage, hanging,
-    goodCorners, onEdge, mulberry32, genPosition, defenderMove,
+    goodCorners, onEdge, mulberry32, genPosition, defenderMove, APARARE, symSq, symInv, symBoard,
     modeById: id => MODES.find(m => m.id === id) || OLD_MODES.find(m => m.id === id)};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sah = api;
 })(this);
