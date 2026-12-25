@@ -113,13 +113,14 @@ test("întrecerea: cel mai bun total pe copil, 3-2-1 stele", () => {
 });
 test("ultimul participant nu ia stea: 1 copil – nimic, 2 – doar locul 1, 3 – locurile 1 și 2", () => {
   assert.deepStrictEqual(G.contestAwards(contest([ent("a", 9000)])).map(a => a.value), []);
-  assert.deepStrictEqual(G.contestAwards(contest([ent("a", 9000), ent("b", 9500)])).map(a => [a.sid, a.value]), [["a", 3]]);
+  assert.deepStrictEqual(G.contestAwards(contest([ent("a", 9000), ent("b", 9500)])).map(a => [a.sid, a.value]), [["a", 1]]); // în doi: stelele de duel (25.12.2026)
   assert.deepStrictEqual(G.contestAwards(contest([ent("a", 9000), ent("b", 9500), ent("c", 9900)])).map(a => a.value), [3, 2]);
   assert.deepStrictEqual(G.contestAwards(contest([])), []);
   // participă și cine a pornit, dar n-a terminat (joined), sau a greșit
   const c = contest([ent("a", 9000), ent("b", 9500, false)]); c.joined = [{pid: "a"}, {pid: "b"}, {pid: "c"}];
-  assert.strictEqual(G.locuriPremiate(c), 2);
-  assert.deepStrictEqual(G.contestAwards(c).map(a => [a.sid, a.value]), [["a", 3]]); // doar „a” s-a clasat
+  assert.strictEqual(G.participanti(c).size, 3);
+  assert.strictEqual(G.locuriPremiate(c), 1); // 25.12.2026: „c” n-a terminat, deci nu e adversar real
+  assert.deepStrictEqual(G.contestAwards(c).map(a => [a.sid, a.value]), [["a", 1]]); // doar „a” s-a clasat, în doi
   c.faraStele = true;
   assert.deepStrictEqual(G.contestAwards(c), []);
 });

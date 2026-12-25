@@ -51,7 +51,7 @@
         "Maturi date", "Încercări", "Cel mai bun cu indicii", "Ultima încercare"])];
     const by = new Map();
     for (const a of db.attempts || []) {
-      if (a.kind === "intrecere" || !Sah.modeById(a.mode) || Sah.modeById(a.mode).grp === "experiment") continue;
+      if (a.kind === "intrecere" || a.kind === "treapta" || !Sah.modeById(a.mode) || Sah.modeById(a.mode).grp === "experiment") continue;
       const k = a.pid + "|" + a.mode, r = by.get(k) || {a, tries: 0, mats: 0, best: null, bestH: null, last: 0};
       r.tries++; r.last = Math.max(r.last, a.ts);
       if (a.ok) {
