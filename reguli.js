@@ -14,9 +14,17 @@
   /* 15.12.2026 (V1 «stele după greutate»): stelele pentru record și Fulger și stelele locurilor la întrecere depind de tipul de mat */
   const bonusOf = id => (Sah.modeById(id) || {}).bonus || 1;
   const csOf = id => (Sah.modeById(id) || {}).cs || CONTEST_STARS;
-  /* V3 «Matul zilei»: în fiecare zi, prin rotație, unul dintre cele 4 maturi grele; primul mat curat de acest tip în ziua aceea: +2 */
-  const ZILEI = ["QB", "QN", "KBB", "KBN"], ZILEI_STELE = 2;
+  /* V3 «Matul zilei»: în fiecare zi, prin rotație, unul dintre 6 tipuri; fiecare elev ia stelele o dată pe zi, la primul mat curat de acest tip.
+     26.12.2026 (varianta B): au intrat și Rege + Turn, Rege + Damă; la 2 Nebuni și Nebun + Cal ziua dă 4 stele la matul întreg și 2 la o treaptă
+     (dacă elevul a luat deja cele 2 la treaptă, matul întreg completează până la 4) */
+  const ZILEI = ["KR", "QB", "KBB", "KQ", "QN", "KBN"], ZILEI_TREAPTA = 2;
+  const zileiStele = id => (Sah.modeById(id) || {}).sub === "usoare" ? 4 : 2;
   const matulZilei = now => { const d = new Date(now); return ZILEI[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % ZILEI.length]; };
+  /* câte stele a luat azi elevul din Matul zilei; attempts: antrenamentele și treptele */
+  function zileiLuate(attempts, pid, now) {
+    const id = matulZilei(now), azi = attempts.filter(a => a.pid === pid && a.mode === id && a.kind !== "intrecere" && clean(a) && sameDay(a.ts, now));
+    return azi.some(a => a.kind !== "treapta") ? zileiStele(id) : azi.length ? ZILEI_TREAPTA : 0;
+  }
   /* V4 «Colecția completă»: mat fără indicii la toate cele 8 tipuri – +5, o singură dată */
   const COLECTIE = Sah.MODES.filter(m => m.sub).map(m => m.id), COLECTIE_STELE = 5;
   const fmt = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}.${Math.floor(ms / 100) % 10}`;
@@ -60,22 +68,26 @@
     return [...by.values()].map(r => Object.assign(r, {tipuri: r.t.size, pct: procent(r.mats, r.tries)}))
       .sort((x, y) => y.mats - x.mats || y.pct - x.pct || y.tries - x.tries);
   }
-  /* 25.12.2026: insigna 🎓 „Stăpânit” la maturile cu două piese grele: 20 de maturi reușite din ultimele 25 de încercări fără indicii (80%).
-     Odată câștigată, rămâne. stap(...) → {are, reusite, din} */
-  const STAPANIT = {maturi: 20, din: 25, stele: 2, intrecere: 1};
+  /* insigna 🎓 „Stăpânit” la maturile cu două piese grele: cel puțin 20 de maturi și cel puțin 80% reușite din TOATE încercările fără indicii,
+     de la început (26.12.2026; înainte: ultimele 25). Odată câștigată, rămâne. stap(...) → {are, reusite, total, pct, maiTrebuie – maturi la rând} */
+  const STAPANIT = {maturi: 20, procent: 80, stele: 2, intrecere: 1};
   const poateStapani = id => (Sah.modeById(id) || {}).sub === "doua";
   function stap(attempts, pid, mode) {
     const x = poateStapani(mode) ? attempts.filter(a => a.pid === pid && a.mode === mode && antren(a) && !a.hints).sort((p, q) => p.ts - q.ts).map(a => a.ok ? 1 : 0) : [];
     let s = 0, are = false;
-    x.forEach((v, i) => { s += v - (i >= STAPANIT.din ? x[i - STAPANIT.din] : 0); if (s >= STAPANIT.maturi) are = true; });
-    return {are, reusite: s, din: Math.min(x.length, STAPANIT.din)};
+    x.forEach((v, i) => { s += v; if (s >= STAPANIT.maturi && s * 100 >= STAPANIT.procent * (i + 1)) are = true; });
+    const n = x.length, P = STAPANIT.procent;
+    return {are, reusite: s, total: n, pct: n ? Math.floor(100 * s / n) : 0, maiTrebuie: are ? 0 : Math.max(STAPANIT.maturi - s, Math.ceil((P * n - 100 * s) / (100 - P)))};
   }
   /* 25.12.2026: treptele la 2 Nebuni și Nebun + Cal – fiecare treaptă dă stele o singură dată, fără indicii */
   const treptaLuata = (attempts, pid, mode, tr) => attempts.some(a => a.kind === "treapta" && a.pid === pid && a.mode === mode && a.treapta === tr && clean(a));
   function starsForTreapta(att, attempts) {
-    if (!clean(att) || !att.sid || treptaLuata(attempts, att.pid, att.mode, att.treapta)) return [];
-    const T = Sah.TREAPTA[att.treapta];
-    return [{sid: att.sid, value: T.stele, rid: "mlvR", note: `Treapta ${att.treapta} – ${label(att.mode)} (${T.nume})`}];
+    if (!clean(att) || !att.sid) return [];
+    const T = Sah.TREAPTA[att.treapta], out = [];
+    if (!treptaLuata(attempts, att.pid, att.mode, att.treapta)) out.push({sid: att.sid, value: T.stele, rid: "mlvR", note: `Treapta ${att.treapta} – ${label(att.mode)} (${T.nume})`});
+    if (att.mode === matulZilei(att.ts) && !zileiLuate(attempts, att.pid, att.ts))
+      out.push({sid: att.sid, value: ZILEI_TREAPTA, rid: "mlvR", note: `Matul zilei 🌟 – ${label(att.mode)}, treapta ${att.treapta}`, tip: "zilei"});
+    return out;
   }
   function best(attempts, f) { return attempts.filter(f).sort(maiBun)[0] || null; }
 
@@ -101,8 +113,8 @@
     return {maturi: last.length, tipuri: new Set(last.map(x => x.mode)).size, trebuie: s.tipuri, luata, luataAcum};
   }
 
-  /* stelele pentru o încercare de antrenament; history = încercările anterioare */
-  function starsForAttempt(att, history) {
+  /* stelele pentru o încercare de antrenament; history = încercările anterioare; trepte = treptele (pentru Matul zilei) */
+  function starsForAttempt(att, history, trepte = []) {
     if (!clean(att) || !att.sid) return [];
     const out = [], L = label(att.mode), give = (note, value = 1, tip) => out.push({sid: att.sid, value, rid: "mlvR", note, tip});
     const firstStars = (Sah.modeById(att.mode) || {stele: 1}).stele;
@@ -118,8 +130,10 @@
     const g = grupa(att.mode), s = SERII[g];
     if (s) { const st = serie([...history, att], att.pid, g, att.ts); if (st.luataAcum) give(`${s.nume} – 5 maturi, ${st.tipuri} tipuri`, s.stele, "serie"); }
     if (zec(att.ms) < PRAG[att.mode] / 100 && !mineMode.some(hadFulger)) give(`Fulger – ${L}, ${fmt(att.ms)}`, bonusOf(att.mode), "fulger");
-    if (att.mode === matulZilei(att.ts) && !mineMode.some(a => clean(a) && sameDay(a.ts, att.ts) && a.kind !== "intrecere"))
-      give(`Matul zilei 🌟 – ${L}`, ZILEI_STELE, "zilei");
+    if (att.mode === matulZilei(att.ts)) {
+      const luat = zileiLuate([...mineMode, ...trepte], att.pid, att.ts), rest = zileiStele(att.mode) - luat;
+      if (rest > 0) give(`Matul zilei 🌟 – ${L}${luat ? `, completare la ${zileiStele(att.mode)}` : ""}`, rest, "zilei");
+    }
     const had = new Set(mine.filter(clean).map(a => a.mode));
     if (COLECTIE.includes(att.mode) && !COLECTIE.every(id => had.has(id)) && COLECTIE.every(id => had.has(id) || id === att.mode))
       give(`Colecția completă 👑 – mat la toate cele ${COLECTIE.length} tipuri`, COLECTIE_STELE, "colectie");
@@ -191,7 +205,7 @@
     return [...res.values()].sort((x, y) => y.pct - x.pct);
   }
 
-  const api = {PRAG, CONTEST_STARS, SERII, MAX_INTRECERI, ZILEI, ZILEI_STELE, COLECTIE, COLECTIE_STELE, fmt, zec, maiBun, sameDay, weekStart, ranking, grupa, serie,
+  const api = {PRAG, CONTEST_STARS, SERII, MAX_INTRECERI, ZILEI, ZILEI_TREAPTA, zileiStele, zileiLuate, COLECTIE, COLECTIE_STELE, fmt, zec, maiBun, sameDay, weekStart, ranking, grupa, serie,
     procent, totaluri, STAPANIT, poateStapani, stap, treptaLuata, starsForTreapta, MIN_MUTARI, adversari, steleLocuri,
     starsForAttempt, bonusOf, csOf, matulZilei, limPremiate, contestRanking, contestDisq, contestAwards, participanti, locuriPremiate, intreceriAzi, premiateAzi, weeklyProgress};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Reguli = api;

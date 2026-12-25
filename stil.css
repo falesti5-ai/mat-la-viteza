@@ -313,9 +313,9 @@ td.sm{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
 @media (max-width:700px){.viewbar{order:3;font-size:14px;padding:8px 10px}.viewbar button{padding:10px 12px;font-size:16px}}
 /* 15.12.2026: matul zilei, ce-i lipsește elevului, o singură încercare la întrecere, descalificații */
 /* 25.12.2026: „Matul zilei” pulsează ușor și luminează auriu */
-.mode .zilei{display:inline-block;font-size:13px;font-weight:900;color:#7a4b00;background:#ffe08a;border-radius:10px;padding:3px 9px;margin-top:5px;transform-origin:left center;animation:zilei 1.7s ease-in-out infinite}
+.zilei{display:inline-block;font-size:13px;font-weight:900;color:#7a4b00;background:#ffe08a;border-radius:10px;padding:3px 9px;margin-top:5px;transform-origin:left center;animation:zilei 1.7s ease-in-out infinite}
 @keyframes zilei{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,183,3,.7)}50%{transform:scale(1.06);box-shadow:0 0 0 4px rgba(255,183,3,.35),0 0 16px 3px rgba(255,183,3,.75)}}
-@media (prefers-reduced-motion:reduce){.mode .zilei{animation:none}}
+@media (prefers-reduced-motion:reduce){.zilei{animation:none}}
 .lipsa{margin-top:10px;background:#fff4d6;border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.35}
 .lipsa .note{font-size:13px}
 .kid.jucat{opacity:.6}

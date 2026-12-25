@@ -3,7 +3,7 @@
   const {MODES, modeById, opp, legal, applyM, inCheck, cage, hanging, genPosition, defenderMove, F, R, kingSq, cheb, onEdge, goodCorners, mateIn1,
     symSq, symInv, symBoard, TREPTE, TREAPTA, genTreapta} = Sah;
   const {fmt, zec, maiBun, sameDay, ranking, starsForAttempt, contestRanking, contestDisq, contestAwards, weeklyProgress, weekStart,
-    SERII, grupa, serie, participanti, intreceriAzi, premiateAzi, limPremiate, csOf, matulZilei, COLECTIE, MAX_INTRECERI,
+    SERII, grupa, serie, participanti, intreceriAzi, premiateAzi, limPremiate, csOf, matulZilei, zileiStele, zileiLuate, ZILEI_TREAPTA, COLECTIE, MAX_INTRECERI,
     totaluri, STAPANIT, poateStapani, stap, treptaLuata, starsForTreapta, MIN_MUTARI, adversari, steleLocuri} = Reguli;
   const {sfx, confetti, stopConfetti, flash, flyStars, GOLD} = Efecte;
   const KEY = "matLaViteza.v1";
@@ -107,12 +107,12 @@
         <tr><td>🥇 Primul mat la un tip de mat<br><span class="note">${VAL.map(n => `${cu(n)}: <b>+${n}</b>`).join(" · ")}</span></td><td>${VAL.map(n => `<b>+${n}</b>`).join(" / ")}</td><td>o dată pe tip</td></tr>
         <tr><td>👑 Record nou al grupei la un tip<br><span class="note">${dupa(id => "+" + Reguli.bonusOf(id))}</span></td><td>${BON}</td><td>de fiecare dată</td></tr>
         <tr><td>🪜 Treptele la ${Object.keys(TREPTE).map(L).join(" și ")}, fără indicii<br><span class="note">treapta 1: regele e în colț, mat în cel mult ${TREAPTA[1].lim} mutări · treapta 2: regele e la margine, îl duci în colț și dai mat · treapta 3: matul întreg (rândul „Primul mat”)</span></td><td><b>+${TREAPTA[1].stele}</b> / <b>+${TREAPTA[2].stele}</b></td><td>o dată pe treaptă și tip</td></tr>
-        <tr><td>🎓 „Stăpânit” – ${ACTIVE.filter(poateStapani).map(L).join(", ")}: ${STAPANIT.maturi} de maturi reușite din ultimele ${STAPANIT.din} de încercări fără indicii<br><span class="note">insigna rămâne pe cartonaș; de atunci, la întrecerile de acest tip elevul ia ${STAPANIT.intrecere} stea pe podium, iar la celelalte maturi – toate stelele</span></td><td><b>+${STAPANIT.stele}</b></td><td>o dată pe tip</td></tr>
+        <tr><td>🎓 „Stăpânit” – ${ACTIVE.filter(poateStapani).map(L).join(", ")}: cel puțin ${STAPANIT.maturi} de maturi și cel puțin ${STAPANIT.procent}% reușite din toate încercările fără indicii, de la început<br><span class="note">insigna rămâne pe cartonaș; de atunci, la întrecerile de acest tip elevul ia ${STAPANIT.intrecere} stea pe podium, iar la celelalte maturi – toate stelele</span></td><td><b>+${STAPANIT.stele}</b></td><td>o dată pe tip</td></tr>
         <tr><td>💪 Primul mat fără indicii, după ce a exersat cu indicii</td><td><b>+1</b></td><td>o dată pe tip</td></tr>
         ${Object.entries(Reguli.SERII).map(([g, s]) => `<tr><td>🔥 ${s.nume}: 5 maturi la rând cu ${ACTIVE.filter(id => modeById(id).grp === g).map(L).join(", ")},
           ${s.tipuri === 2 ? "cu amândouă tipurile" : `cu cel puțin ${s.tipuri} tipuri diferite`}</td><td><b>+${s.stele}</b></td><td>o dată pe zi</td></tr>`).join("")}
         <tr><td>⚡ Fulger – matul mai repede decât:<br><span class="note">${ACTIVE.map(id => `${L(id)} &lt; ${s(Reguli.PRAG[id])}`).join(" · ")}<br>stele: ${dupa(id => "+" + Reguli.bonusOf(id))}</span></td><td>${BON}</td><td>o dată pe tip</td></tr>
-        <tr><td>🌟 Matul zilei – primul mat de azi la tipul zilei (prin rotație: ${Reguli.ZILEI.map(L).join(", ")}; azi: <b>${L(matulZilei(Date.now()))}</b>)</td><td><b>+${Reguli.ZILEI_STELE}</b></td><td>o dată pe zi</td></tr>
+        <tr><td>🌟 Matul zilei – primul mat fără indicii de azi la tipul zilei (prin rotație: ${Reguli.ZILEI.map(L).join(", ")}; azi: <b>${L(matulZilei(Date.now()))}</b>)<br><span class="note">e pentru fiecare elev, cu oricâte încercări. La ${Object.keys(TREPTE).map(L).join(" și ")}: matul întreg +${zileiStele("KBB")}, iar o treaptă +${ZILEI_TREAPTA}; dacă dă apoi și matul întreg, primește diferența (cel mult ${zileiStele("KBB")} pe zi)</span></td><td><b>+${zileiStele("KR")}</b> / <b>+${zileiStele("KBB")}</b></td><td>o dată pe zi, fiecare elev</td></tr>
         <tr><td>👑 Colecția completă – mat fără indicii la toate cele ${COLECTIE.length} tipuri (insigna 👑 pe cartonaș)</td><td><b>+${Reguli.COLECTIE_STELE}</b></td><td>o singură dată</td></tr>
         <tr><td>📈 Cel mai mare progres al săptămânii (Clasament → butonul „+1”)</td><td><b>+1</b></td><td>o dată pe săptămână, pe grupă</td></tr></table>
       <p class="note">🔥 Seriile: un mat din altă serie nu rupe seria. Seria se rupe la pat, remiză, piesă pierdută, renunțare sau joc cu indicii, într-un mat din seria ei. Progresul se vede sub ceas.</p>
@@ -188,15 +188,17 @@
   function modeButtons(isOn, attr, radio = false) {
     return `<div class="modes">${GRP.map(([g, t]) => `<div class="mgrp">${t}</div>` + MODES.filter(m => m.sub === g).map(m =>
       `<button class="mode ${radio ? "radio" : ""} ${isOn(m.id) ? "on" : ""}" data-${attr}="${m.id}"><span class="box">✓</span><span class="ic">${ico(m)}</span>
-        <span><b>${m.label}</b>${steleMat(m)}${attr === "mode" && MOD === "cerc" && ui.player && ui.player.sid && poateStapani(m.id) && stap(practice(), ui.player.pid, m.id).are ? `<small class="lvl">🎓 Stăpânit</small>` : ""}${MOD === "cerc" && m.id === matulZilei(Date.now()) ? `<small class="zilei">🌟 Matul zilei · +${Reguli.ZILEI_STELE} ⭐</small>` : ""}</span></button>`).join("")).join("")}</div>`;
+        <span><b>${m.label}</b>${steleMat(m)}${attr === "mode" && MOD === "cerc" && ui.player && ui.player.sid && poateStapani(m.id) && stap(practice(), ui.player.pid, m.id).are ? `<small class="lvl">🎓 Stăpânit</small>` : ""}${MOD === "cerc" && m.id === matulZilei(Date.now()) ? `<small class="zilei">🌟 Matul zilei · +${zileiStele(m.id)} ⭐</small>` : ""}</span></button>`).join("")).join("")}</div>`;
   }
   /* 25.12.2026: treptele la 2 Nebuni și Nebun + Cal (un clic pornește treapta; treapta 3 = matul întreg) */
   function trepteHTML() {
     const p = ui.player, st = MOD === "cerc";
+    const ziua = (id, p) => { const luat = p ? zileiLuate(db.attempts, p.pid, Date.now()) : 0, tot = zileiStele(id);
+      return luat >= tot ? "✅ luat azi" : luat ? `matul întreg: încă +${tot - luat} ⭐` : `o treaptă +${ZILEI_TREAPTA} ⭐, matul întreg +${tot} ⭐`; };
     const b = (id, tr, t, n) => { const ok = p && (tr === 3 ? facute(p.pid).has(id) : treptaLuata(db.attempts, p.pid, id, tr));
       return `<button class="${ok ? "ok" : ""}" data-tr="${tr}" data-tm="${id}" ${p ? "" : "disabled"}>${ok ? "✅" : `<b>${tr}</b>`} ${t}${st && !ok ? ` <span>+${n} ⭐</span>` : ""}</button>`; };
     return `<div class="trepte"><b>🪜 Învață pe trepte</b> <span class="note">de la sfârșit spre început${p ? "" : ` · ${st ? "alegeți întâi elevul" : "scrie-ți întâi numele"}`}</span>
-      ${Object.keys(TREPTE).map(id => `<div class="trow"><span class="tn">${ico(modeById(id))} ${modeById(id).label}</span>${b(id, 1, "Regele în colț", TREAPTA[1].stele)}${b(id, 2, "Regele la margine", TREAPTA[2].stele)}${b(id, 3, "Matul întreg", modeById(id).stele)}</div>`).join("")}</div>`;
+      ${Object.keys(TREPTE).map(id => `<div class="trow"><span class="tn">${ico(modeById(id))} ${modeById(id).label}${st && id === matulZilei(Date.now()) ? ` <small class="zilei">🌟 Matul zilei: ${ziua(id, p)}</small>` : ""}</span>${b(id, 1, "Regele în colț", TREAPTA[1].stele)}${b(id, 2, "Regele la margine", TREAPTA[2].stele)}${b(id, 3, "Matul întreg", modeById(id).stele)}</div>`).join("")}</div>`;
   }
   function modesHTML() {
     return `${modeButtons(id => ui.modes.includes(id), "mode")}
@@ -480,10 +482,13 @@
   function stapHTML(p, mode) {
     if (MOD !== "cerc" || !p || !p.sid || !poateStapani(mode)) return "";
     const s = stap(practice(), p.pid, mode);
-    return s.are ? `🎓 <b>Stăpânit!</b> Încearcă maturile mai grele: acolo iei toate stelele.` : `🎓 Stăpânit: <b>${s.reusite}/${STAPANIT.maturi}</b> maturi din ultimele ${STAPANIT.din} de încercări fără indicii · +${STAPANIT.stele} ⭐`;
+    return s.are ? `🎓 <b>Stăpânit!</b> Încearcă maturile mai grele: acolo iei toate stelele.` : `🎓 Stăpânit: <b>${cate(s.reusite, "mat", "maturi")}</b> (minimum ${STAPANIT.maturi}) · <b>${s.pct}%</b> reușite (minimum ${STAPANIT.procent}%)${s.maiTrebuie <= STAPANIT.maturi ? ` · mai trebuie ${s.maiTrebuie === 1 ? "un mat" : cate(s.maiTrebuie, "mat", "maturi") + " la rând"}` : ""} · +${STAPANIT.stele} ⭐`;
   }
-  const treptaText = (p, mode, tr) => MOD !== "cerc" || !p || !p.sid ? "Aici nu contează timpul – contează să dai mat." : treptaLuata(db.attempts, p.pid, mode, tr) ? "✅ Stelele acestei trepte sunt luate."
-    : `Prima dată fără indicii: +${TREAPTA[tr].stele} ⭐`;
+  function treptaText(p, mode, tr) {
+    if (MOD !== "cerc" || !p || !p.sid) return "Aici nu contează timpul – contează să dai mat.";
+    const now = Date.now(), zi = mode === matulZilei(now) && !zileiLuate(db.attempts, p.pid, now) ? ` 🌟 Matul zilei: +${ZILEI_TREAPTA} ⭐` : "";
+    return (treptaLuata(db.attempts, p.pid, mode, tr) ? "✅ Stelele acestei trepte sunt luate." : `Prima dată fără indicii: +${TREAPTA[tr].stele} ⭐`) + zi;
+  }
   /* progresul seriei zilei (doar la cerc, pentru elevii din Ligă) */
   function serieHTML(p, mode, rupta = false) {
     const g = grupa(mode), s = SERII[g];
@@ -539,7 +544,7 @@
 
     let starsHTML = "", star = null;
     if (MOD === "cerc") {
-      const awards = starsForAttempt(att, prior);
+      const awards = starsForAttempt(att, prior, db.attempts.filter(a => a.kind === "treapta"));
       att.fulger = awards.some(a => a.tip === "fulger"); if (awards.some(a => a.tip === "stapanit")) att.stapanit = true; save();
       if (awards.length) ({starsHTML, star} = daStele(p, awards)); else if (att.hints) starsHTML = `<p class="note">💡 Cu indicii – fără stele. Încearcă și fără indicii!</p>`;
     }

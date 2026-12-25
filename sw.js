@@ -1,9 +1,9 @@
 /* Mat la viteză – lucrul fără internet pe telefon (doar pe site, nu din fișier).
    La fiecare versiune nouă se schimbă VER și ?v= din index.html (testul test/offline.test.js verifică potrivirea). */
-const VER = "mlv-2026122501";
+const VER = "mlv-2026122603";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png",
   "fonts/nunito-latin.woff2", "fonts/nunito-latin-ext.woff2",
-  "stil.css?v=2026122501", "sah.js?v=2026122501", "reguli.js?v=2026122501", "liga.js?v=2026122501", "efecte.js?v=2026122501", "qr.js?v=2026122501", "copie.js?v=2026122501", "ui.js?v=2026122501"];
+  "stil.css?v=2026122603", "sah.js?v=2026122603", "reguli.js?v=2026122603", "liga.js?v=2026122603", "efecte.js?v=2026122603", "qr.js?v=2026122603", "copie.js?v=2026122603", "ui.js?v=2026122603"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(VER).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

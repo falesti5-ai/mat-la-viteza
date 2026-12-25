@@ -9,7 +9,7 @@ let n = 0;
 const att = o => Object.assign({id: "y" + n++, pid: "ana", sid: "ana", name: "Ana", avatar: "🦊", color: "#f00", group: "g1",
   mode: "KQR", ok: true, result: "mat", ms: 400000, moves: 12, hints: false, ts: T + n, kind: "antrenament"}, o);
 const val = (aw, start) => (aw.find(a => a.note.startsWith(start)) || {}).value;
-const zi = id => { for (let d = 0; d < 8; d++) { const t = T + d * 864e5; if (G.matulZilei(t) === id) return t; } };
+const zi = id => { for (let d = 0; d < 6; d++) { const t = T + d * 864e5; if (G.matulZilei(t) === id) return t; } };
 
 test("categoriile (16.12.2026) și valorile tipurilor de mat", () => {
   const m = id => S.MODES.find(x => x.id === id);
@@ -40,9 +40,7 @@ test("V1: locurile la întrecere după greutate (1 poziție la 2 nebuni)", () =>
   assert.ok(G.contestAwards(c("KBB"))[0].note.endsWith("(1 poziție)"));
 });
 
-test("V3: matul zilei – rotație prin cele 4 maturi grele, +2 la primul mat al zilei", () => {
-  const ids = new Set(); for (let d = 0; d < 4; d++) ids.add(G.matulZilei(T + d * 864e5));
-  assert.deepStrictEqual([...ids].sort(), ["KBB", "KBN", "QB", "QN"]);
+test("V3: matul zilei – +2 la primul mat al zilei (rotația e verificată în v5.test.js)", () => {
   const t = zi("QN"), prev = att({mode: "QN", ts: t - 30 * 864e5}); // un mat mai vechi: nu mai e primul mat
   assert.strictEqual(val(G.starsForAttempt(att({mode: "QN", ts: t}), [prev]), "Matul zilei"), 2);
   assert.strictEqual(val(G.starsForAttempt(att({mode: "QN", ts: t + 1000}), [prev, att({mode: "QN", ts: t})]), "Matul zilei"), undefined); // a doua oară azi
