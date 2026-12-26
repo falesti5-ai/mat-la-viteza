@@ -125,7 +125,7 @@
         <li>Timpul elevului = suma pozițiilor. Pat, repetare de 3 ori, 50 de mutări, piesă pierdută sau renunțare = <b>descalificat</b>: elevul apare în clasament fără loc, cu poziția și motivul.</li>
         <li><b>O singură încercare.</b> Doar la o problemă tehnică profesorul dă încă o șansă: butonul ↺ din clasamentul întrecerii, cu PIN-ul profesorului (același ca la testul „Expediția Regelui”).</li>
         <li><b>Adversar real:</b> cine renunță înainte de ${MIN_MUTARI} mutări (fără nicio poziție rezolvată) sau nu termină nu se numără ca participant. Cu un singur jucător real, întrecerea nu dă stele.</li>
-        <li><b>„Anulează întrecerea”</b> cere PIN-ul profesorului după ce a pornit primul elev.</li>
+        <li><b>„Anulează întrecerea”</b> cere PIN-ul profesorului după ce a pornit primul elev. Tot PIN cere și „Șterge rezultatele de azi” din Clasament.</li>
         <li>Un elev participă la cel mult ${Reguli.MAX_INTRECERI} întreceri pe zi (elevii care au ajuns la limită apar gri; atingându-i, îi puteți lăsa încă o dată).</li>
         <li>„⭐ Încheie întrecerea” → podium și stelele în Ligă.</li></ol>
       <div class="f5box">⚠️ <b>Atenție la F5 înainte să dați stele de mână!</b><br>
@@ -970,7 +970,13 @@ Mai permiteți o dată?`)) return;
     if (t.dataset.scope) ui.lbScope = t.dataset.scope;
     if (t.dataset.lbm) ui.lbMode = t.dataset.lbm;
     if (t.dataset.lg) ui.lbGroup = t.dataset.lg;
-    if (t.dataset.act === "clear" && confirm("Ștergeți rezultatele de antrenament de azi?")) db.attempts = db.attempts.filter(a => !sameDay(a.ts, Date.now()));
+    if (t.dataset.act === "clear") {
+      /* 26.12.2026: la cerc ștergerea cere PIN-ul (altfel stelele pentru primul mat sau pentru o treaptă se puteau lua din nou); pe telefon nu sunt stele */
+      const sterge = () => { db.attempts = db.attempts.filter(a => !sameDay(a.ts, Date.now())); save(); renderLB(); };
+      if (MOD === "cerc") return void cerePIN("Șterge rezultatele de azi", sterge);
+      if (confirm("Ștergeți rezultatele de antrenament de azi?")) sterge();
+      return;
+    }
     if (t.dataset.act === "prog") {
       const x = weeklyProgress(practice(), ui.lbGroup, Date.now())[0]; if (!x) return;
       t.disabled = true;

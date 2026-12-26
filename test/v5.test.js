@@ -49,6 +49,10 @@ test("insigna 🎓: cel puțin 20 de maturi și 80% din toate încercările făr
   const h = mk(19, 3), st = (a, hh) => G.starsForAttempt(a, hh).filter(x => x.tip === "stapanit").map(x => x.value);
   const a20 = att({}); assert.deepStrictEqual(st(a20, h), [2]);
   assert.deepStrictEqual(st(att({}), [...h, Object.assign(a20, {stapanit: true})]), []);
+  // insigna e pe fiecare tip: cine o are la 2 turnuri ia +2 și la Damă + Turn, când îndeplinește condițiile acolo
+  const doua = [...mk(20, 0).map((x, i) => i === 19 ? {...x, stapanit: true} : x), ...mk(19, 4, {mode: "KQR"})];
+  assert.deepStrictEqual(st(att({mode: "KQR"}), doua), [2]);
+  assert.deepStrictEqual([s(doua).are, s(doua, "KQR").are], [true, false]);
   // la întrecere: 1 stea la tipul stăpânit, celelalte tipuri neschimbate
   const c4 = m => C(m, [ent("ana"), ent("b"), ent("c"), ent("d")]);
   assert.deepStrictEqual(G.contestAwards(c4("KRR"), mk(20, 0)).map(a => a.value), [1, 2, 1]);
