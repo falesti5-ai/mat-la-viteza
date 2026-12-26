@@ -91,7 +91,26 @@ test("treptele: +1 și +2 o singură dată, fără indicii; nu intră în record
 test("clasamentul: maturi, procent, elevii fără mat la sfârșit; totalul pe toate tipurile", () => {
   const h = [att({ms: 9000}), att({ok: false}), att({ms: 8000, hints: true}), att({pid: "b", ms: 7000}), ...[1, 2].map(() => att({pid: "c", ok: false})), att({pid: "c", mode: "KQ"})];
   const r = G.ranking(h, "KRR", "all", T, true);
-  assert.deepStrictEqual(r.map(x => [x.a.pid, x.mats, x.hintMats, x.tries, x.pct, !!x.fara]), [["b", 1, 0, 1, 100, false], ["ana", 2, 1, 3, 67, false], ["c", 0, 0, 2, 0, true]]);
+  assert.deepStrictEqual(r.map(x => [x.a.pid, x.mats, x.hintMats, x.tries, x.pct, !!x.fara]), [["b", 1, 0, 1, 100, false], ["ana", 1, 1, 2, 50, false], ["c", 0, 0, 2, 0, true]]); // indiciile nu intră în calcul (26.12.2026)
+  const doar = G.ranking([att({hints: true}), att({hints: true, ok: false})], "KRR", "all", T, true)[0];
+  assert.deepStrictEqual([doar.mats, doar.hintMats, doar.tries, doar.pct], [0, 1, 0, null]); // a încercat doar cu indicii
   assert.strictEqual(G.ranking(h, "KRR", "all", T).length, 2);
-  assert.deepStrictEqual(G.totaluri(h, "all", T).map(x => [x.a.pid, x.mats, x.tries, x.pct, x.tipuri]), [["ana", 2, 3, 67, 1], ["b", 1, 1, 100, 1], ["c", 1, 3, 33, 1]]);
+  assert.deepStrictEqual(G.totaluri(h, "all", T).map(x => [x.a.pid, x.mats, x.tries, x.pct, x.tipuri]), [["b", 1, 1, 100, 1], ["ana", 1, 2, 50, 1], ["c", 1, 3, 33, 1]]);
+});
+test("primul mat al zilei (26.12.2026): o piesă grea +1, 2 nebuni +5, nebun + cal +10, în fiecare zi; se adună cu Matul zilei", () => {
+  const D = 864e5, azi = aw => aw.filter(a => a.tip === "zilnic").map(a => a.value), suma = aw => aw.filter(a => /^(Primul mat|Matul zilei)/.test(a.note)).reduce((s, a) => s + a.value, 0);
+  const cand = (id, da) => { for (let d = 10; ; d++) if ((G.matulZilei(T + d * D) === id) === da) return T + d * D; };
+  for (const [id, prim, zi] of [["KR", 2, 1], ["KQ", 2, 1], ["KBB", 5, 5], ["KBN", 10, 10]]) {
+    const t = cand(id, false), vechi = att({mode: id, ts: t - 5 * D, ms: 1000}), m = o => att({mode: id, ts: t, ...o});
+    assert.strictEqual(suma(G.starsForAttempt(m(), [])), prim, id + " primul mat din viață: o singură dată stelele");
+    assert.deepStrictEqual(azi(G.starsForAttempt(m(), [vechi])), [zi], id);
+    assert.deepStrictEqual(azi(G.starsForAttempt(m({ts: t + 9}), [vechi, m()])), [], id + " a doua oară azi");
+    assert.deepStrictEqual(azi(G.starsForAttempt(m({ts: t + 9}), [vechi, m({ok: false}), m({hints: true}), m({pid: "ion"})])), [zi], id);
+    assert.deepStrictEqual(azi(G.starsForAttempt(m({hints: true}), [vechi])), []);
+    const z = cand(id, true); // ziua lui
+    assert.strictEqual(suma(G.starsForAttempt(att({mode: id, ts: z}), [att({mode: id, ts: z - 5 * D, ms: 1000})])), zi + G.zileiStele(id), id + " + Matul zilei");
+  }
+  for (const id of ["KRR", "KQR", "QB", "QN"]) assert.deepStrictEqual(azi(G.starsForAttempt(att({mode: id, ts: T}), [att({mode: id, ts: T - 5 * D})])), [], id);
+  // o treaptă reușită azi nu blochează stelele matului întreg
+  const t = cand("KBB", false); assert.strictEqual(G.zilnicLiber({pid: "ana", mode: "KBB", ts: t}, [att({mode: "KBB", kind: "treapta", treapta: 1, ts: t})]), true);
 });

@@ -48,9 +48,9 @@ test("V3: matul zilei – +2 la primul mat al zilei (rotația e verificată în 
   assert.strictEqual(val(G.starsForAttempt(att({mode: "QN", ts: t, hints: true}), []), "Matul zilei"), undefined); // cu indicii
 });
 
-test("V4: colecția completă +5, o singură dată", () => {
+test("V4: colecția completă +20 (26.12.2026), o singură dată", () => {
   const altele = G.COLECTIE.filter(id => id !== "KBN").map(mode => att({mode, ts: T - 9e8}));
-  assert.strictEqual(val(G.starsForAttempt(att({mode: "KBN"}), altele), "Colecția completă"), 5);
+  assert.strictEqual(val(G.starsForAttempt(att({mode: "KBN"}), altele), "Colecția completă"), 20);
   assert.strictEqual(val(G.starsForAttempt(att({mode: "KBN"}), [...altele, att({mode: "KBN", ts: T - 9e8})]), "Colecția completă"), undefined);
   assert.strictEqual(val(G.starsForAttempt(att({mode: "KQR"}), altele.filter(a => a.mode !== "KQR")), "Colecția completă"), undefined); // îi lipsește încă KBN
 });

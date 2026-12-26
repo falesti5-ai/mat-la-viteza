@@ -25,8 +25,8 @@
     const id = matulZilei(now), azi = attempts.filter(a => a.pid === pid && a.mode === id && a.kind !== "intrecere" && clean(a) && sameDay(a.ts, now));
     return azi.some(a => a.kind !== "treapta") ? zileiStele(id) : azi.length ? ZILEI_TREAPTA : 0;
   }
-  /* V4 «Colecția completă»: mat fără indicii la toate cele 8 tipuri – +5, o singură dată */
-  const COLECTIE = Sah.MODES.filter(m => m.sub).map(m => m.id), COLECTIE_STELE = 5;
+  /* V4 «Colecția completă»: mat fără indicii la toate cele 8 tipuri – +20 (26.12.2026; înainte +5), o singură dată */
+  const COLECTIE = Sah.MODES.filter(m => m.sub).map(m => m.id), COLECTIE_STELE = 20;
   const fmt = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}.${Math.floor(ms / 100) % 10}`;
   const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
   const clean = a => a.ok && !a.hints;
@@ -40,15 +40,17 @@
     return d.getTime();
   }
 
-  /* clasamentul de antrenament: cel mai bun timp al fiecărui elev + câte maturi (mats, din care hintMats cu indicii), câte încercări și procentul.
+  /* clasamentul de antrenament: cel mai bun timp al fiecărui elev + câte maturi, câte încercări și procentul –
+     toate fără încercările cu indicii (26.12.2026); hintMats = maturile cu indicii, separat. pct = null dacă a încercat doar cu indicii.
      cuToti (25.12.2026): la sfârșit și elevii care au încercat, dar n-au dat încă mat (fara: true) */
-  const procent = (mats, tries) => tries ? Math.round(100 * mats / tries) : 0;
+  const procent = (mats, tries) => tries ? Math.round(100 * mats / tries) : null;
+  const numara = (r, a) => { if (a.hints) { if (a.ok) r.hintMats++; } else { r.tries++; if (a.ok) r.mats++; } };
   function ranking(attempts, mode, scope, now, cuToti = false) {
     const by = new Map();
     for (const a of attempts) {
       if (a.mode !== mode || (scope === "today" && !sameDay(a.ts, now))) continue;
-      const r = by.get(a.pid) || {a: null, tries: 0, mats: 0, hintMats: 0}; r.tries++; r.ult = a;
-      if (a.ok) { r.mats++; if (a.hints) r.hintMats++; }
+      const r = by.get(a.pid) || {a: null, tries: 0, mats: 0, hintMats: 0}; r.ult = a;
+      numara(r, a);
       if (a.ok && (!r.a || maiBun(a, r.a) < 0)) r.a = a;
       by.set(a.pid, r);
     }
@@ -61,8 +63,8 @@
     const by = new Map();
     for (const a of attempts) {
       if (!COLECTIE.includes(a.mode) || (scope === "today" && !sameDay(a.ts, now))) continue;
-      const r = by.get(a.pid) || {tries: 0, mats: 0, hintMats: 0, t: new Set()}; r.tries++; r.a = a;
-      if (a.ok) { r.mats++; if (a.hints) r.hintMats++; else r.t.add(a.mode); }
+      const r = by.get(a.pid) || {tries: 0, mats: 0, hintMats: 0, t: new Set()}; r.a = a;
+      numara(r, a); if (clean(a)) r.t.add(a.mode);
       by.set(a.pid, r);
     }
     return [...by.values()].map(r => Object.assign(r, {tipuri: r.t.size, pct: procent(r.mats, r.tries)}))
@@ -113,6 +115,10 @@
     return {maturi: last.length, tipuri: new Set(last.map(x => x.mode)).size, trebuie: s.tipuri, luata, luataAcum};
   }
 
+  /* 26.12.2026: la o piesă grea (+1) și la piese ușoare (+5 / +10) primul mat fără indicii al zilei dă stele în fiecare zi
+     (în ziua primului mat din viață se dau doar stelele pentru primul mat). Se adună cu Matul zilei. */
+  const zilnicOf = id => (Sah.modeById(id) || {}).zilnic || 0;
+  const zilnicLiber = (att, attempts) => !!zilnicOf(att.mode) && !attempts.some(a => a.pid === att.pid && a.mode === att.mode && antren(a) && clean(a) && sameDay(a.ts, att.ts));
   /* stelele pentru o încercare de antrenament; history = încercările anterioare; trepte = treptele (pentru Matul zilei) */
   function starsForAttempt(att, history, trepte = []) {
     if (!clean(att) || !att.sid) return [];
@@ -123,7 +129,7 @@
     if (!mineMode.some(clean)) {
       give(`Primul mat – ${L}`, firstStars);
       if (mineMode.some(a => a.ok && a.hints)) give(`Primul mat fără indicii – ${L}`);
-    }
+    } else if (zilnicLiber(att, mineMode)) give(`Primul mat de azi – ${L}`, zilnicOf(att.mode), "zilnic");
     const rec = best(history, a => clean(a) && a.mode === att.mode && a.group === att.group);
     if (rec && zec(att.ms) < zec(rec.ms)) give(`Record nou al grupei – ${L}, ${fmt(att.ms)}`, bonusOf(att.mode));
     if (!mineMode.some(a => a.stapanit) && stap([...history, att], att.pid, att.mode).are) give(`Stăpânit 🎓 – ${L}`, STAPANIT.stele, "stapanit");
@@ -207,6 +213,6 @@
 
   const api = {PRAG, CONTEST_STARS, SERII, MAX_INTRECERI, ZILEI, ZILEI_TREAPTA, zileiStele, zileiLuate, COLECTIE, COLECTIE_STELE, fmt, zec, maiBun, sameDay, weekStart, ranking, grupa, serie,
     procent, totaluri, STAPANIT, poateStapani, stap, treptaLuata, starsForTreapta, MIN_MUTARI, adversari, steleLocuri,
-    starsForAttempt, bonusOf, csOf, matulZilei, limPremiate, contestRanking, contestDisq, contestAwards, participanti, locuriPremiate, intreceriAzi, premiateAzi, weeklyProgress};
+    zilnicOf, zilnicLiber, starsForAttempt, bonusOf, csOf, matulZilei, limPremiate, contestRanking, contestDisq, contestAwards, participanti, locuriPremiate, intreceriAzi, premiateAzi, weeklyProgress};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Reguli = api;
 })(this);
