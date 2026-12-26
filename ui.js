@@ -184,7 +184,7 @@
       <div class="nm">${esc(s.name)}${insigne(s.id)}</div><div class="st">⭐ ${starsOf(s.id)}</div>${below}</button>`;
   }
   /* câte stele dă primul mat (03.12.2026): până la 3 – stele desenate, mai multe – cifra și o stea (10 ⭐) */
-  const steleMat = m => m.stele > 1 ? `<small class="lvl">${m.stele <= 3 ? "⭐".repeat(m.stele) + ` ${m.stele} stele` : `<span class="big">${m.stele}</span> ⭐`}${m.zilnic === m.stele ? " pe zi" : m.zilnic ? `, apoi +${m.zilnic} pe zi` : ""}</small>` : "";
+  const steleMat = m => m.stele > 1 ? `<small class="lvl">${m.stele <= 3 ? "⭐".repeat(m.stele) + ` ${m.stele} stele` : `<span class="big">${m.stele}</span> ⭐`}</small>` : "";
   /* butoanele cu tipurile de mat, pe grupe; isOn(id), attr = data-mode / data-cm */
   function modeButtons(isOn, attr, radio = false) {
     return `<div class="modes">${GRP.map(([g, t]) => `<div class="mgrp">${t}</div>` + MODES.filter(m => m.sub === g).map(m =>
@@ -949,7 +949,7 @@ Mai permiteți o dată?`)) return;
         : `<table class="lbt"><tr><th></th><th>${cn}</th><th>Cel mai bun timp</th><th class="cm">Mutări</th><th>Maturi</th><th>Încercări</th><th>Reușite</th></tr>
         ${rows.map((r, i) => `<tr class="${r.fara ? "fara" : ""}"><td class="rk">${r.fara ? "—" : MEDAL[i] || i + 1}</td><td>${cineR(r)}${!r.fara && r.a.hints ? " 💡" : ""}</td>
           <td class="t">${r.fara ? "încă fără mat" : fmt(r.a.ms)}</td><td class="cm">${r.fara ? "" : r.a.moves}</td><td>${maturi(r)}</td><td>${r.tries}</td>${pct(r)}</tr>`).join("")}</table>`}
-      <div class="lbtop" style="margin-top:14px"><span class="note"><b>Încercările cu indicii nu intră în calcul</b> la Maturi, Încercări și Reușite; maturile cu indicii apar separat, cu 💡. ${toate ? "Tipuri = la câte tipuri a dat mat fără indicii." : "Ordinea e după cel mai bun timp."} Reușite = maturi din încercări, la antrenament (fără întreceri și trepte); cu gri – sub 5 încercări.</span><span class="sp"></span>
+      <div class="lbtop" style="margin-top:14px"><span class="note">Încercările cu indicii nu intră în calcul; maturile cu indicii apar separat, cu 💡. Ordinea e după ${toate ? "numărul de maturi" : "cel mai bun timp"}; cu gri – sub 5 încercări.${toate ? " Tipuri = la câte tipuri a dat mat." : ""}</span><span class="sp"></span>
         <button class="small danger" data-act="clear">🗑️ Șterge rezultatele de azi</button></div></div>`;
     if (MOD === "cerc") {
       const wk = weekStart(Date.now()), given = db.awardsLog.find(x => x.type === "progres" && x.group === ui.lbGroup && x.week === wk);
