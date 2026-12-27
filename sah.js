@@ -4,15 +4,16 @@
      sub (16.12.2026): categoria – doua (două piese grele) / una (o piesă grea) / dama (dama și o piesă ușoară) / usoare (doar piese ușoare);
      stele = câte stele dă primul mat; zilnic = câte stele dă, în zilele următoare, primul mat al zilei (26.12.2026); bonus = stelele pentru record și Fulger; cs = stelele locurilor 1-2-3 la întrecere;
      duel = stelele locului 1 când sunt doar 2 participanți (25.12.2026, cam jumătate);
+     insigna = stelele pentru insigna 🎓 „Stăpânit” (27.12.2026: și la o piesă grea, și la damă + piesă ușoară);
      lim = câte întreceri cu stele pe zi la acest tip (pe grupă); poz = câte poziții are întrecerea;
      fix: regele atacantului stă înghețat într-un colț (matul se dă fără ajutorul lui) */
   const MODES = [
-    {id: "KR",  label: "Rege + Turn",         ic: "♜",  pieces: ["R"],      minCage: 14, grp: "grele",  stele: 2, zilnic: 1, sub: "una", bonus: 1, cs: [3, 2, 1], duel: 1, lim: 3, poz: 3},
-    {id: "KRR", label: "Rege + 2 Turnuri",    ic: "♜♜", pieces: ["R", "R"], minCage: 8,  grp: "grele",  stele: 1, sub: "doua", bonus: 1, cs: [3, 2, 1], duel: 1, lim: 2, poz: 3},
-    {id: "KQ",  label: "Rege + Damă",         ic: "♛",  pieces: ["Q"],      minCage: 10, grp: "grele",  stele: 2, zilnic: 1, sub: "una", bonus: 1, cs: [3, 2, 1], duel: 1, lim: 3, poz: 3},
-    {id: "KQR", label: "Rege + Damă + Turn",  ic: "♛♜", pieces: ["Q", "R"], minCage: 6,  grp: "grele",  stele: 1, sub: "doua", bonus: 1, cs: [3, 2, 1], duel: 1, lim: 2, poz: 3},
-    {id: "QB",  label: "Damă + Nebun 🔒", ic: "♛♝", pieces: ["Q", "B"], minCage: 14, grp: "mixt", stele: 3, sub: "dama", bonus: 2, cs: [4, 3, 2], duel: 2, lim: 3, poz: 3, fix: true},
-    {id: "QN",  label: "Damă + Cal 🔒",   ic: "♛♞", pieces: ["Q", "N"], minCage: 14, grp: "mixt", stele: 3, sub: "dama", bonus: 2, cs: [4, 3, 2], duel: 2, lim: 3, poz: 3, fix: true},
+    {id: "KR",  label: "Rege + Turn",         ic: "♜",  pieces: ["R"],      minCage: 14, grp: "grele",  stele: 2, zilnic: 1, sub: "una", insigna: 3, bonus: 1, cs: [3, 2, 1], duel: 1, lim: 3, poz: 3},
+    {id: "KRR", label: "Rege + 2 Turnuri",    ic: "♜♜", pieces: ["R", "R"], minCage: 8,  grp: "grele",  stele: 1, sub: "doua", insigna: 2, bonus: 1, cs: [3, 2, 1], duel: 1, lim: 2, poz: 3},
+    {id: "KQ",  label: "Rege + Damă",         ic: "♛",  pieces: ["Q"],      minCage: 10, grp: "grele",  stele: 2, zilnic: 1, sub: "una", insigna: 3, bonus: 1, cs: [3, 2, 1], duel: 1, lim: 3, poz: 3},
+    {id: "KQR", label: "Rege + Damă + Turn",  ic: "♛♜", pieces: ["Q", "R"], minCage: 6,  grp: "grele",  stele: 1, sub: "doua", insigna: 2, bonus: 1, cs: [3, 2, 1], duel: 1, lim: 2, poz: 3},
+    {id: "QB",  label: "Damă + Nebun 🔒", ic: "♛♝", pieces: ["Q", "B"], minCage: 14, grp: "mixt", stele: 3, sub: "dama", insigna: 4, bonus: 2, cs: [4, 3, 2], duel: 2, lim: 3, poz: 3, fix: true},
+    {id: "QN",  label: "Damă + Cal 🔒",   ic: "♛♞", pieces: ["Q", "N"], minCage: 14, grp: "mixt", stele: 3, sub: "dama", insigna: 4, bonus: 2, cs: [4, 3, 2], duel: 2, lim: 3, poz: 3, fix: true},
     {id: "KBB", label: "Rege + 2 Nebuni",     ic: "♝♝", pieces: ["B", "B"], minCage: 14, grp: "usoare", stele: 5, zilnic: 5, sub: "usoare", bonus: 3, cs: [5, 4, 3], duel: 3, lim: 3, poz: 1},
     {id: "KBN", label: "Rege + Nebun + Cal",  ic: "♝♞", pieces: ["B", "N"], minCage: 16, grp: "usoare", stele: 10, zilnic: 10, sub: "usoare", bonus: 5, cs: [5, 4, 3], duel: 3, lim: 3, poz: 1},
     {id: "KNN", label: "Rege + 2 Cai",        ic: "♞♞", pieces: ["N", "N"], minCage: 16, grp: "experiment", stele: 0},
@@ -162,7 +163,7 @@
       2: "f8e5b2e6 d8c5c3c4 d8f6d3e5 e8c6g4e5 e8f5g4e5 c8c6b3f4 e8f6h2d3 e8f6h6e6 d8e6c5g4 e8f5g3f3 e8d5g4e5 e8c6f5e5 e8d6e4f2 f8e6c4f6 e8c6f5g5 c8e6c4b6"},
     KBN: {1: "a8b6c8b4 a8b6c8c5 a8b6a6e5 a8b6c8f8 a8b6a6b4 a8c7c8e5 a8c7a6e5 a8c7c8b4 a8b6a6d4 a8c7a6d8 a8c7c8e7 a8c7a6a3 a8c7a6c3 a8b6a6a5 a8b6a6f8 a8c7a6d6 a8b6h3e6 a8b6a6e6 a8b6a6b3 a8b6a6e4 a8c7f1d5 a8c7h3b4 a8b6d7e6 a8c7g4d6 a8c7c8c2 a8b6a6c8 a8b6a6b7 a8c7f1d6 a8b6f1b4 a8c7f5b4 a8b6a6g6 a8c7e6d6",
       2: "c8c5e4g3 d8d5g3h4 e8d6f6h6 d8d5c4d6 c8c6g6c4 d8c6d5a6 c8f5a4d3 e8e6a2d3 c8e5e2c4 f8f6b2e5 f8e5c3e4 f8f6a5b4 d8d5b5g5 f8f6d4b4 f8f5f2g4 d8e6f5d3"}};
-  const TREAPTA = {1: {stele: 1, lim: 3, nume: "regele în colț"}, 2: {stele: 2, lim: 50, nume: "regele la margine"}};
+  const TREAPTA = {1: {stele: 2, lim: 3, nume: "regele în colț"}, 2: {stele: 4, lim: 50, nume: "regele la margine"}};
   function genTreapta(mode, tr, rng = Math.random) {
     const list = TREPTE[mode.id][tr].split(" "), sp = list[rng() * list.length | 0].match(/../g).map(q => (q.charCodeAt(1) - 49) * 8 + q.charCodeAt(0) - 97);
     const A = rng() < .5 ? "w" : "b", D = opp(A), b = Array(64).fill(null);

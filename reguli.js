@@ -70,10 +70,12 @@
     return [...by.values()].map(r => Object.assign(r, {tipuri: r.t.size, pct: procent(r.mats, r.tries)}))
       .sort((x, y) => y.mats - x.mats || y.pct - x.pct || y.tries - x.tries);
   }
-  /* insigna 🎓 „Stăpânit” la maturile cu două piese grele: cel puțin 20 de maturi și cel puțin 80% reușite din TOATE încercările fără indicii,
+  /* 27.12.2026: insigna și la o piesă grea (+3), și la damă + piesă ușoară (+4) – câmpul insigna.
+     limita: cine are 50 de maturi la un tip ia pe podium tot 1 stea, chiar fără insignă (altfel ar putea pierde intenționat, ca să nu ajungă la 80%).
+     insigna 🎓 „Stăpânit”: cel puțin 20 de maturi și cel puțin 80% reușite din TOATE încercările fără indicii,
      de la început (26.12.2026; înainte: ultimele 25). Odată câștigată, rămâne. stap(...) → {are, reusite, total, pct, maiTrebuie – maturi la rând} */
-  const STAPANIT = {maturi: 20, procent: 80, stele: 2, intrecere: 1};
-  const poateStapani = id => (Sah.modeById(id) || {}).sub === "doua";
+  const STAPANIT = {maturi: 20, procent: 80, intrecere: 1, limita: 50};
+  const insignaOf = id => (Sah.modeById(id) || {}).insigna || 0, poateStapani = id => insignaOf(id) > 0;
   function stap(attempts, pid, mode) {
     const x = poateStapani(mode) ? attempts.filter(a => a.pid === pid && a.mode === mode && antren(a) && !a.hints).sort((p, q) => p.ts - q.ts).map(a => a.ok ? 1 : 0) : [];
     let s = 0, are = false;
@@ -81,6 +83,8 @@
     const n = x.length, P = STAPANIT.procent;
     return {are, reusite: s, total: n, pct: n ? Math.floor(100 * s / n) : 0, maiTrebuie: are ? 0 : Math.max(STAPANIT.maturi - s, Math.ceil((P * n - 100 * s) / (100 - P)))};
   }
+  /* ia elevul doar 1 stea pe podium la acest tip? (are insigna sau cel puțin 50 de maturi fără indicii) */
+  function podiumLimitat(attempts, pid, mode) { const s = stap(attempts, pid, mode); return s.are || s.reusite >= STAPANIT.limita; }
   /* 25.12.2026: treptele la 2 Nebuni și Nebun + Cal – fiecare treaptă dă stele o singură dată, fără indicii */
   const treptaLuata = (attempts, pid, mode, tr) => attempts.some(a => a.kind === "treapta" && a.pid === pid && a.mode === mode && a.treapta === tr && clean(a));
   function starsForTreapta(att, attempts) {
@@ -132,7 +136,7 @@
     } else if (zilnicLiber(att, mineMode)) give(`Primul mat de azi – ${L}`, zilnicOf(att.mode), "zilnic");
     const rec = best(history, a => clean(a) && a.mode === att.mode && a.group === att.group);
     if (rec && zec(att.ms) < zec(rec.ms)) give(`Record nou al grupei – ${L}, ${fmt(att.ms)}`, bonusOf(att.mode));
-    if (!mineMode.some(a => a.stapanit) && stap([...history, att], att.pid, att.mode).are) give(`Stăpânit 🎓 – ${L}`, STAPANIT.stele, "stapanit");
+    if (!mineMode.some(a => a.stapanit) && stap([...history, att], att.pid, att.mode).are) give(`Stăpânit 🎓 – ${L}`, insignaOf(att.mode), "stapanit");
     const g = grupa(att.mode), s = SERII[g];
     if (s) { const st = serie([...history, att], att.pid, g, att.ts); if (st.luataAcum) give(`${s.nume} – 5 maturi, ${st.tipuri} tipuri`, s.stele, "serie"); }
     if (zec(att.ms) < PRAG[att.mode] / 100 && !mineMode.some(hadFulger)) give(`Fulger – ${L}, ${fmt(att.ms)}`, bonusOf(att.mode), "fulger");
@@ -166,15 +170,18 @@
   }
   /* 29.11.2026: cine a participat = a pornit întrecerea (C.joined), chiar dacă n-a terminat */
   const participanti = C => new Set([...(C.joined || []).map(j => j.pid), ...valid(C).map(e => e.pid)]);
-  /* 25.12.2026: adversar real = a jucat cu adevărat. Nu se numără cine a renunțat înainte de 5 mutări fără să fi rezolvat o poziție
-     și nici cine a pornit, dar nu are rezultat. Matul greșit (pat, piesă pierdută…) se numără, chiar dacă a venit repede. */
+  /* 25.12.2026: adversar real = a jucat cu adevărat. Se numără cine a rezolvat o poziție sau a făcut cel puțin 5 mutări, oricum s-a terminat
+     (27.12.2026: nici piesa pierdută sau patul din primele mutări nu se numără – așa se făceau adversari de formă).
+     „Alt nume” (scris de mână, pid „n:…”) joacă în afara clasamentului: nu e adversar și nu ocupă loc. */
   const MIN_MUTARI = 5;
-  const jucat = e => e.ok || e.result !== "renunt" || (e.poz != null ? e.poz : e.times.length - 1) > 0 || e.moves.reduce((s, x) => s + x, 0) >= MIN_MUTARI;
-  const adversari = C => new Set(valid(C).filter(jucat).map(e => e.pid));
+  const jucat = e => e.ok || (e.poz != null ? e.poz : e.times.length - 1) > 0 || e.moves.reduce((s, x) => s + x, 0) >= MIN_MUTARI;
+  const altNume = pid => String(pid).startsWith("n:");
+  const adversari = C => new Set(valid(C).filter(e => jucat(e) && !altNume(e.pid)).map(e => e.pid));
+  const clasati = C => contestRanking(C).filter(e => !altNume(e.pid));
   /* stelele locurilor: ultimul nu ia niciodată stea (1 elev – niciuna, 2 – doar locul 1, cu stelele de duel, 3 – locurile 1 și 2, 4+ – 3-2-1) */
   function steleLocuri(C) {
     const n = adversari(C).size, m = Sah.modeById(C.mode) || {};
-    return C.faraStele || n < 2 ? [] : n === 2 ? [m.duel || 1] : csOf(C.mode).slice(0, Math.min(3, n - 1));
+    return C.faraStele || C.faraPrezenta || n < 2 ? [] : n === 2 ? [m.duel || 1] : csOf(C.mode).slice(0, Math.min(3, n - 1));
   }
   const locuriPremiate = C => steleLocuri(C).length;
   /* la câte întreceri a participat copilul în ziua lui now */
@@ -186,14 +193,47 @@
   /* câte întreceri cu stele a avut grupa la tipul mode în ziua lui now (cele vechi, fără câmpul „stele”: încheiate, cu cineva clasat) */
   const premiateAzi = (contests, group, mode, now) => contests.filter(c => !c.open && !c.cancelled && c.group === group && c.mode === mode && sameDay(c.ts, now)
     && ("stele" in c ? c.stele > 0 : c.entries.some(e => e.ok))).length;
-  /* attempts: antrenamentele, pentru insigna 🎓 – cine stăpânește tipul ia la el doar 1 stea pe podium */
-  function contestAwards(contest, attempts = []) {
+  /* 27.12.2026 „victorii repetate”: a câta oară ia azi elevul stele la întrecerile de acest tip (0 = prima). C.premii = {pid: stele}, scris la încheiere */
+  const premiiAzi = (contests, pid, mode, now) => contests.filter(c => !c.open && !c.cancelled && c.mode === mode && sameDay(c.ts, now) && c.premii && c.premii[pid] > 0).length;
+  const repetat = (v, k) => !k ? v : k === 1 ? Math.ceil(v / 2) : Math.min(v, 1);
+  /* attempts: antrenamentele, pentru insigna 🎓 și pentru limita de 50 de maturi (1 stea pe podium); contests: toate întrecerile, pentru premiile repetate */
+  function contestAwards(contest, attempts = [], contests = []) {
     if (!contest.open) return [];
     const cs = steleLocuri(contest), n = (contest.positions || []).length || 3;
-    return contestRanking(contest).slice(0, cs.length).map((e, i) => e.sid
-      ? {sid: e.sid, value: stap(attempts, e.pid, contest.mode).are ? Math.min(cs[i], STAPANIT.intrecere) : cs[i], rid: "mlvI", note: `Locul ${i + 1} – ${label(contest.mode)}, ${fmt(e.total)} (${n === 1 ? "1 poziție" : n + " poziții"})`}
-      : null).filter(Boolean);
+    return clasati(contest).slice(0, cs.length).map((e, i) => {
+      if (!e.sid) return null; // oaspete din altă grupă: ocupă locul, dar nu ia stele
+      const k = premiiAzi(contests, e.pid, contest.mode, contest.ts), v = repetat(cs[i], k);
+      return {sid: e.sid, value: podiumLimitat(attempts, e.pid, contest.mode) ? Math.min(v, STAPANIT.intrecere) : v, rid: "mlvI",
+        note: `Locul ${i + 1} – ${label(contest.mode)}, ${fmt(e.total)} (${n === 1 ? "1 poziție" : n + " poziții"})${k ? ` · a ${k + 1}-a oară azi` : ""}`};
+    }).filter(Boolean);
   }
+
+  /* ---------- prezența (27.12.2026) ----------
+     db.prezente = {"2026-12-27": {idElev: {prima, ts, plecat}}}; prima = când a fost bifat, ts = ultima confirmare cu PIN-ul, plecat = când a plecat.
+     Starea: „fara” (azi nu s-a făcut prezența), „absent”, „plecat”, „pauza” (45 de minute fără activitate), „prezent”.
+     Ce urmează după o pauză mai lungă nu o anulează (altcineva ar putea juca în numele lui): doar o stea dată în Ligă de profesor sau PIN-ul. */
+  const PAUZA = 45 * 60000;
+  const ziua = ts => { const d = new Date(ts), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  function activitate(db, events, pid, now) {
+    const out = [], pune = (ts, sigur) => { if (ts <= now && sameDay(ts, now)) out.push({ts, sigur}); };
+    for (const a of db.attempts) if (a.pid === pid) pune(a.ts);
+    for (const c of db.contests) {
+      for (const j of c.joined || []) if (j.pid === pid) pune(j.ts || c.ts);
+      for (const e of c.entries) if (e.pid === pid) pune(e.ts);
+    }
+    for (const e of events || []) if (e.sid === pid && !/^mlv/.test(e.rid)) pune(e.ts, true);
+    return out.sort((x, y) => x.ts - y.ts);
+  }
+  function starePrezenta(db, events, pid, now = Date.now()) {
+    const z = (db.prezente || {})[ziua(now)]; if (!z) return "fara";
+    const r = z[pid]; if (!r) return "absent"; if (r.plecat) return "plecat";
+    let ult = r.ts;
+    for (const a of activitate(db, events, pid, now)) if (a.ts > ult && (a.sigur || a.ts - ult <= PAUZA)) ult = a.ts;
+    return now - ult > PAUZA ? "pauza" : "prezent";
+  }
+  /* elevii din listă care se potrivesc cu numele scris de mână: toate cuvintele scrise sunt în numele elevului (fără diacritice și majuscule) */
+  const cuvinte = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const eleviCuNumele = (elevi, nume) => { const w = cuvinte(nume); return w.length ? elevi.filter(s => { const n = cuvinte(s.name); return w.every(x => n.includes(x)); }) : []; };
 
   /* progresul săptămânii: recordul de dinainte de luni vs. recordul din săptămâna curentă */
   function weeklyProgress(attempts, group, now) {
@@ -212,7 +252,7 @@
   }
 
   const api = {PRAG, CONTEST_STARS, SERII, MAX_INTRECERI, ZILEI, ZILEI_TREAPTA, zileiStele, zileiLuate, COLECTIE, COLECTIE_STELE, fmt, zec, maiBun, sameDay, weekStart, ranking, grupa, serie,
-    procent, totaluri, STAPANIT, poateStapani, stap, treptaLuata, starsForTreapta, MIN_MUTARI, adversari, steleLocuri,
+    procent, totaluri, STAPANIT, insignaOf, poateStapani, podiumLimitat, stap, treptaLuata, starsForTreapta, MIN_MUTARI, jucat, altNume, clasati, adversari, steleLocuri, premiiAzi, repetat, PAUZA, ziua, starePrezenta, eleviCuNumele,
     zilnicOf, zilnicLiber, starsForAttempt, bonusOf, csOf, matulZilei, limPremiate, contestRanking, contestDisq, contestAwards, participanti, locuriPremiate, intreceriAzi, premiateAzi, weeklyProgress};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Reguli = api;
 })(this);

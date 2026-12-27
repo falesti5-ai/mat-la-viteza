@@ -347,3 +347,24 @@ td.re button{padding:2px 10px;font-size:18px}
   .lbt td .av{width:26px;height:26px;font-size:15px;margin-right:4px}.lbt .cm{display:none}
   .trow button{font-size:13px;padding:8px 4px}
 }
+/* 27.12.2026: prezența, oaspeții din altă grupă */
+.prez{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;justify-content:space-between;background:#e9f9ef;border:2px solid #a9e3bf;border-radius:18px;padding:10px 16px;font-size:16px}
+.prez.gol{background:#fff4d6;border-color:#ffd166}
+.kid.abs{opacity:.4;filter:grayscale(1)}
+.tabs.oasp{margin:12px 0 0}
+.kids.oaspeti{margin-top:10px;padding:10px;border:2px dashed #cfd2ea;border-radius:18px}
+.osp{font-size:12px;font-weight:800;color:var(--muted);background:#f0f1f8;border-radius:8px;padding:1px 7px}
+.prem{margin-top:10px;background:#fff4d6;border-radius:12px;padding:8px 12px;font-size:16px}
+.prezres h3{text-align:left;margin:12px 0 6px;font-size:18px}
+.pzc{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.pzc button{display:flex;align-items:center;gap:8px;text-align:left;background:#f7f7fd;border:3px solid transparent;border-radius:14px;padding:6px 10px;font-weight:800;font-size:15px}
+.pzc button.on{border-color:var(--ok);background:#e9f9ef}
+.pzc .box{width:24px;height:24px;border-radius:7px;border:2px solid #c3c6dd;display:grid;place-items:center;color:transparent;font-weight:900;flex:none}
+.pzc .on .box{background:var(--ok);border-color:var(--ok);color:#fff}
+.prezres .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;flex:none}
+.pzl{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:6px 14px}
+.pzr{display:flex;align-items:center;gap:8px;background:#f7f7fd;border-radius:14px;padding:6px 10px;text-align:left;flex-wrap:wrap}
+.pzr b{flex:1;font-size:15px}
+.pzr small{color:var(--muted);font-weight:700}
+.pzr.plecat b,.pzr.plecat .av{opacity:.5}
+@media (max-width:700px){.pzl{grid-template-columns:1fr}}

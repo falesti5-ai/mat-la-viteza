@@ -140,9 +140,9 @@ test("întrecerea închisă nu se mai premiază", () => {
   const c = contest([ent("a", 9000)]); c.open = false;
   assert.deepStrictEqual(G.contestAwards(c), []);
 });
-test("copilul fără Ligă ocupă locul, dar nu primește stele", () => {
+test("„alt nume” joacă în afara clasamentului: nu ocupă loc și nu e adversar (27.12.2026)", () => {
   const c = contest([ent("n:ion", 1000, true, null), ent("b", 2000), ent("c", 3000)]);
-  assert.deepStrictEqual(G.contestAwards(c).map(a => [a.sid, a.value]), [["b", 2]]);
+  assert.deepStrictEqual(G.contestAwards(c).map(a => [a.sid, a.value]), [["b", 1]]);
 });
 
 test("progresul săptămânii", () => {
