@@ -131,7 +131,7 @@
         <li><b>Adversar real</b> = a rezolvat o poziție sau a făcut cel puțin ${MIN_MUTARI} mutări, oricum s-a terminat. Cu un singur jucător real, întrecerea nu dă stele.</li>
         <li><b>Oaspeți:</b> elevii din altă grupă se aleg cu „➕ Elev din …”, de pe cartonașul lor. Se numără ca adversari și la limita de întreceri pe zi, dar nu iau stele. „Alt nume” joacă în afara clasamentului.</li>
         <li><b>„Anulează întrecerea”</b> cere PIN-ul profesorului după ce a pornit primul elev. Tot PIN cere și „Șterge rezultatele de azi” din Clasament.</li>
-        <li>Un elev participă la cel mult ${Reguli.MAX_INTRECERI} întreceri pe zi (elevii care au ajuns la limită apar gri; atingându-i, îi puteți lăsa încă o dată).</li>
+        <li>Un elev participă la cel mult ${Reguli.MAX_INTRECERI} întreceri pe zi (elevii care au ajuns la limită apar gri; încă o întrecere – doar cu PIN-ul profesorului).</li>
         <li>„⭐ Încheie întrecerea” → podium și stelele în Ligă.</li></ol>
       <div class="f5box">⚠️ <b>Atenție la F5 înainte să dați stele de mână!</b><br>
         Dacă Liga Stelelor era deschisă în alt tab în timp ce Mat la viteză a dat stele, apăsați întâi <b>F5</b> în tabul Ligii (o reîncărcați).
@@ -813,7 +813,7 @@
     $("#contest").innerHTML = `<div class="wrap">${prezBar()}
       <div class="card"><div class="lbtop"><h2 style="margin:0">🏁 Întrecere: ${ico(m)} ${m.label} · ${esc(groupName(C.group))}</h2></div>
         <p class="note">Atingeți elevul care joacă acum. ${nPoz(C) === 1 ? "O poziție" : `${nPoz(C)} poziții`}, aceleași pentru toți (întoarse altfel pe tablă). <b>O singură încercare</b>:
-          la o problemă tehnică – butonul ↺ din clasament și PIN-ul profesorului. Elevii gri au participat azi la ${MAX_INTRECERI} întreceri – îi puteți lăsa încă o dată, atingându-i.</p>
+          la o problemă tehnică – butonul ↺ din clasament și PIN-ul profesorului. Elevii gri au participat azi la ${MAX_INTRECERI} întreceri: încă una, doar cu PIN-ul profesorului.</p>
         ${C.faraStele ? `<p class="warn">Întrecere fără stele: azi grupa a avut deja ${limPremiate(C.mode)} întreceri cu stele la ${m.label}.</p>` : ""}
         ${C.faraPrezenta ? `<p class="warn">Întrecere fără stele: a început înainte de prezența de azi.${are ? " Anulați-o și începeți alta." : ""}</p>` : ""}
         <div class="kids">${ord(students(C.group)).map(s => kid(s)).join("")}</div>
@@ -886,15 +886,16 @@
       /* 27.12.2026: absent, plecat sau 45 de minute fără activitate – doar cu PIN-ul profesorului */
       const lipsa = !altNume(player.pid) && STARE[stareP(player.pid)];
       if (lipsa) return void cerePIN(`${player.name}: ${lipsa.lung}`, () => { confirmaPrez(player.pid); renderContest(); }, "Dacă elevul e aici, profesorul introduce PIN-ul; apoi atingeți din nou cartonașul.");
-      /* cel mult 10 întreceri pe zi; profesorul poate permite încă una */
+      const porneste = () => {
+        C.joined = C.joined || [];
+        C.joined.push({pid: player.pid, ts: Date.now(), name: player.name, avatar: player.avatar, color: player.color, ...(player.oaspete ? {oaspete: true} : {})});
+        C.symN = (C.symN || 0) + 1; save();
+        beginContestPosition({cid: C.id, player, idx: 0, times: [], moves: [], n: nPoz(C), sym: (C.symN - 1) % 8}, 0);
+      };
+      /* cel mult 10 întreceri pe zi; încă una – doar cu PIN-ul profesorului (27.12.2026; înainte: o simplă confirmare) */
       const n = intreceriAzi(db.contests, player.pid, Date.now());
-      if (n >= MAX_INTRECERI && !confirm(`${player.name} a participat azi la ${n} întreceri (limita este ${MAX_INTRECERI}).
-
-Mai permiteți o dată?`)) return;
-      C.joined = C.joined || [];
-      C.joined.push({pid: player.pid, ts: Date.now(), name: player.name, avatar: player.avatar, color: player.color, ...(player.oaspete ? {oaspete: true} : {})});
-      C.symN = (C.symN || 0) + 1; save();
-      return beginContestPosition({cid: C.id, player, idx: 0, times: [], moves: [], n: nPoz(C), sym: (C.symN - 1) % 8}, 0);
+      if (n >= MAX_INTRECERI) return void cerePIN(`${player.name}: ${n} întreceri azi`, porneste, `Limita este de ${MAX_INTRECERI} pe zi. Cu PIN-ul profesorului mai joacă o dată; întrecerea pornește imediat.`);
+      return porneste();
     }
     if (t.dataset.act === "cancel") {
       /* 25.12.2026: după ce a pornit cineva, anularea cere PIN-ul (altfel o întrecere pierdută se putea relua) */
